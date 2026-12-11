@@ -11,28 +11,36 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 import sa.uet.digitalwallet_system.adapter.in.web.dto.request.LoginRequest;
 import sa.uet.digitalwallet_system.adapter.in.web.dto.request.RegisterRequest;
+import sa.uet.digitalwallet_system.adapter.out.persistence.LinkedBankPersistenceAdapter;
+import sa.uet.digitalwallet_system.adapter.out.persistence.TransactionPersistenceAdapter;
+import sa.uet.digitalwallet_system.adapter.out.persistence.UserPersistenceAdapter;
+import sa.uet.digitalwallet_system.adapter.out.persistence.WalletPersistenceAdapter;
 import sa.uet.digitalwallet_system.adapter.out.security.JwtTokenGenerator;
-import sa.uet.digitalwallet_system.application.port.in.GetWalletUseCase;
 import sa.uet.digitalwallet_system.application.port.in.LoginCommand;
 import sa.uet.digitalwallet_system.application.port.in.LoginUseCase;
-import sa.uet.digitalwallet_system.application.port.in.RegisterCommand;
-import sa.uet.digitalwallet_system.application.port.in.RegisterUseCase;
 import sa.uet.digitalwallet_system.domain.model.User;
 import sa.uet.digitalwallet_system.domain.model.Wallet;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.autoconfigure.exclude="
+        + "org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration,"
+        + "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration")
 @AutoConfigureMockMvc
 class SecurityIntegrationTest {
 
@@ -51,13 +59,22 @@ class SecurityIntegrationTest {
     private InMemoryUserDetailsManager inMemoryUserDetailsManager;
 
     @MockitoBean
-    private GetWalletUseCase getWalletUseCase;
-
-    @MockitoBean
     private LoginUseCase loginUseCase;
 
     @MockitoBean
-    private RegisterUseCase registerUseCase;
+    private UserPersistenceAdapter userPersistenceAdapter;
+
+    @MockitoBean
+    private WalletPersistenceAdapter walletPersistenceAdapter;
+
+    @MockitoBean
+    private LinkedBankPersistenceAdapter linkedBankPersistenceAdapter;
+
+    @MockitoBean
+    private TransactionPersistenceAdapter transactionPersistenceAdapter;
+
+    @MockitoBean
+    private PlatformTransactionManager transactionManager;
 
     @Test
     @DisplayName("UserDetailsService and InMemoryUserDetailsManager beans must not be created")
@@ -104,18 +121,33 @@ class SecurityIntegrationTest {
                 .userId(99L)
                 .walletNumber("W123456789")
                 .balance(500000L)
+                .currency("VND")
+                .isDefault(true)
                 .status("ACTIVE")
                 .createdAt(LocalDateTime.now())
                 .build();
 
-        when(getWalletUseCase.getWallet(99L)).thenReturn(mockWallet);
+        when(walletPersistenceAdapter.loadDefaultByUserId(99L)).thenReturn(Optional.of(mockWallet));
 
         mockMvc.perform(get("/api/v1/wallets/me")
                         .header("Authorization", "Bearer " + validToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(200))
                 .andExpect(jsonPath("$.data.walletNumber").value("W123456789"))
-                .andExpect(jsonPath("$.data.balance").value(500000));
+                .andExpect(jsonPath("$.data.balance").value(500000))
+                .andExpect(jsonPath("$.data.currency").value("VND"))
+                .andExpect(jsonPath("$.data.isDefault").value(true));
+    }
+
+    @Test
+    void walletAndBankEndpointsRequireAuthentication() throws Exception {
+        mockMvc.perform(get("/api/v1/wallets")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/wallets/1")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/wallets")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"currency\":\"USD\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/linked-banks").param("walletId", "1"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -137,8 +169,7 @@ class SecurityIntegrationTest {
     }
 
     @Test
-    @DisplayName("Public endpoint POST /api/v1/auth/register is accessible without JWT")
-    void publicRegisterEndpoint_IsAccessibleWithoutToken() throws Exception {
+    void publicRegistrationCreatesDefaultWalletForSavedUser() throws Exception {
         User registeredUser = User.builder()
                 .id(1L)
                 .username("newuser")
@@ -148,7 +179,8 @@ class SecurityIntegrationTest {
                 .createdAt(LocalDateTime.now())
                 .build();
 
-        when(registerUseCase.register(any(RegisterCommand.class))).thenReturn(registeredUser);
+        when(transactionManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
+        when(userPersistenceAdapter.save(any(User.class))).thenReturn(registeredUser);
 
         RegisterRequest request = new RegisterRequest();
         request.setUsername("newuser");
@@ -162,6 +194,11 @@ class SecurityIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value(201))
                 .andExpect(jsonPath("$.data.username").value("newuser"));
+        verify(walletPersistenceAdapter).save(argThat(wallet ->
+                registeredUser.getId().equals(wallet.getUserId())
+                        && "VND".equals(wallet.getCurrency())
+                        && Boolean.TRUE.equals(wallet.getIsDefault())
+                        && Long.valueOf(0).equals(wallet.getBalance())));
     }
 
     @Test
