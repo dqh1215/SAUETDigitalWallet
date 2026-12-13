@@ -43,6 +43,11 @@ public class GlobalExceptionHandler {
         return buildErrorResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI(), null);
     }
 
+    @ExceptionHandler(LinkedBankNotActiveException.class)
+    public ResponseEntity<ErrorResponse> handleLinkedBankNotActive(LinkedBankNotActiveException ex, HttpServletRequest request) {
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI(), null);
+    }
+
     @ExceptionHandler(WalletNotActiveException.class)
     public ResponseEntity<ErrorResponse> handleWalletNotActive(WalletNotActiveException ex, HttpServletRequest request) {
         return buildErrorResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI(), null);
