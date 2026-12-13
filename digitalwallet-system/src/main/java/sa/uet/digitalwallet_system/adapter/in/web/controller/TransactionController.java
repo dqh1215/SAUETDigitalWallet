@@ -56,11 +56,13 @@ public class TransactionController {
     })
     public ResponseEntity<ApiResponse<TransactionResponse>> topup(
             @AuthenticationPrincipal Long userId,
+            @Parameter(description = "Wallet to use; defaults to the user's default wallet")
+            @RequestParam(name = "walletId", required = false) Long walletId,
             @Parameter(description = "Client-generated UUID; the same key + same body executes only once (24h)", required = true)
             @RequestHeader(IDEMPOTENCY_KEY_HEADER) String idempotencyKey,
             @Valid @RequestBody TopupRequest request) {
         String key = requireUuid(idempotencyKey);
-        Wallet wallet = getWalletUseCase.getWallet(userId);
+        Wallet wallet = getWalletUseCase.getWallet(userId, walletId);
         TopupCommand command = new TopupCommand(
                 wallet.getId(),
                 request.getLinkedBankAccountId(),
@@ -87,11 +89,13 @@ public class TransactionController {
     })
     public ResponseEntity<ApiResponse<TransactionResponse>> withdraw(
             @AuthenticationPrincipal Long userId,
+            @Parameter(description = "Wallet to use; defaults to the user's default wallet")
+            @RequestParam(name = "walletId", required = false) Long walletId,
             @Parameter(description = "Client-generated UUID; the same key + same body executes only once (24h)", required = true)
             @RequestHeader(IDEMPOTENCY_KEY_HEADER) String idempotencyKey,
             @Valid @RequestBody WithdrawRequest request) {
         String key = requireUuid(idempotencyKey);
-        Wallet wallet = getWalletUseCase.getWallet(userId);
+        Wallet wallet = getWalletUseCase.getWallet(userId, walletId);
         WithdrawCommand command = new WithdrawCommand(
                 wallet.getId(),
                 request.getLinkedBankAccountId(),
@@ -118,11 +122,13 @@ public class TransactionController {
     })
     public ResponseEntity<ApiResponse<TransactionResponse>> transfer(
             @AuthenticationPrincipal Long userId,
+            @Parameter(description = "Wallet to use; defaults to the user's default wallet")
+            @RequestParam(name = "walletId", required = false) Long walletId,
             @Parameter(description = "Client-generated UUID; the same key + same body executes only once (24h)", required = true)
             @RequestHeader(IDEMPOTENCY_KEY_HEADER) String idempotencyKey,
             @Valid @RequestBody TransferRequest request) {
         String key = requireUuid(idempotencyKey);
-        Wallet wallet = getWalletUseCase.getWallet(userId);
+        Wallet wallet = getWalletUseCase.getWallet(userId, walletId);
         TransferCommand command = new TransferCommand(
                 wallet.getId(),
                 request.getTargetWalletNumber(),
@@ -133,7 +139,7 @@ public class TransactionController {
     }
 
     @GetMapping
-    @Operation(summary = "Get transaction history", description = "Retrieves all inbound and outbound transactions for the current user's wallet")
+    @Operation(summary = "Get transaction history", description = "Retrieves all inbound and outbound transactions for the selected (or default) wallet")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Transaction history retrieved"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated",
@@ -142,8 +148,10 @@ public class TransactionController {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     public ResponseEntity<ApiResponse<List<TransactionResponse>>> getTransactions(
-            @AuthenticationPrincipal Long userId) {
-        Wallet wallet = getWalletUseCase.getWallet(userId);
+            @AuthenticationPrincipal Long userId,
+            @Parameter(description = "Wallet to use; defaults to the user's default wallet")
+            @RequestParam(name = "walletId", required = false) Long walletId) {
+        Wallet wallet = getWalletUseCase.getWallet(userId, walletId);
         List<TransactionResponse> history = getTransactionsUseCase.getTransactions(wallet.getId())
                 .stream()
                 .map(TransactionResponse::fromDomain)
