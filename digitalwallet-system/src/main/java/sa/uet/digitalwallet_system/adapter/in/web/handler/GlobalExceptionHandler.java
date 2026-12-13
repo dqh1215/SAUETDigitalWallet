@@ -1,8 +1,10 @@
 package sa.uet.digitalwallet_system.adapter.in.web.handler;
 
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
@@ -19,6 +21,7 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -93,7 +96,17 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenericException(Exception ex, HttpServletRequest request) {
-        return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage(), request.getRequestURI(), null);
+        // Framework exceptions (404 no resource, 405 method not allowed, ...) carry their own status.
+        if (ex instanceof org.springframework.web.ErrorResponse framework) {
+            HttpStatusCode code = framework.getStatusCode();
+            HttpStatus status = HttpStatus.resolve(code.value());
+            if (status != null && status.is4xxClientError()) {
+                return buildErrorResponse(status, status.getReasonPhrase(), request.getRequestURI(), null);
+            }
+        }
+        // Never leak SQL / stack details to clients.
+        log.error("Unhandled error on {} {}", request.getMethod(), request.getRequestURI(), ex);
+        return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error", request.getRequestURI(), null);
     }
 
     private ResponseEntity<ErrorResponse> buildErrorResponse(HttpStatus status, String message, String path, Map<String, String> errors) {
