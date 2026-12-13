@@ -1,6 +1,7 @@
 package sa.uet.digitalwallet_system.adapter.in.web.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -18,10 +19,10 @@ import sa.uet.digitalwallet_system.adapter.in.web.dto.response.ApiResponse;
 import sa.uet.digitalwallet_system.adapter.in.web.dto.response.ErrorResponse;
 import sa.uet.digitalwallet_system.adapter.in.web.dto.response.TransactionResponse;
 import sa.uet.digitalwallet_system.application.port.in.*;
-import sa.uet.digitalwallet_system.domain.model.Transaction;
 import sa.uet.digitalwallet_system.domain.model.Wallet;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @RestController
@@ -31,10 +32,11 @@ import java.util.stream.Collectors;
 @SecurityRequirement(name = "bearerAuth")
 public class TransactionController {
 
+    public static final String IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
+    public static final String IDEMPOTENT_REPLAYED_HEADER = "Idempotent-Replayed";
+
     private final GetWalletUseCase getWalletUseCase;
-    private final TopupUseCase topupUseCase;
-    private final WithdrawUseCase withdrawUseCase;
-    private final TransferUseCase transferUseCase;
+    private final IdempotentTransactionUseCase idempotentTransactionUseCase;
     private final GetTransactionsUseCase getTransactionsUseCase;
 
     @PostMapping("/topup")
@@ -45,12 +47,19 @@ public class TransactionController {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Same Idempotency-Key still in progress or lock conflict; retry with the same key",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "Idempotency-Key reused with a different request",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Wallet or linked bank account not found",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     public ResponseEntity<ApiResponse<TransactionResponse>> topup(
             @AuthenticationPrincipal Long userId,
+            @Parameter(description = "Client-generated UUID; the same key + same body executes only once (24h)", required = true)
+            @RequestHeader(IDEMPOTENCY_KEY_HEADER) String idempotencyKey,
             @Valid @RequestBody TopupRequest request) {
+        String key = requireUuid(idempotencyKey);
         Wallet wallet = getWalletUseCase.getWallet(userId);
         TopupCommand command = new TopupCommand(
                 wallet.getId(),
@@ -58,8 +67,7 @@ public class TransactionController {
                 request.getAmount(),
                 request.getDescription()
         );
-        Transaction tx = topupUseCase.topup(command);
-        return ResponseEntity.ok(ApiResponse.success("Topup successful", TransactionResponse.fromDomain(tx)));
+        return respond("Topup successful", idempotentTransactionUseCase.topup(userId, key, command));
     }
 
     @PostMapping("/withdraw")
@@ -70,12 +78,19 @@ public class TransactionController {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Same Idempotency-Key still in progress or lock conflict; retry with the same key",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "Idempotency-Key reused with a different request",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Wallet or linked bank account not found",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     public ResponseEntity<ApiResponse<TransactionResponse>> withdraw(
             @AuthenticationPrincipal Long userId,
+            @Parameter(description = "Client-generated UUID; the same key + same body executes only once (24h)", required = true)
+            @RequestHeader(IDEMPOTENCY_KEY_HEADER) String idempotencyKey,
             @Valid @RequestBody WithdrawRequest request) {
+        String key = requireUuid(idempotencyKey);
         Wallet wallet = getWalletUseCase.getWallet(userId);
         WithdrawCommand command = new WithdrawCommand(
                 wallet.getId(),
@@ -83,8 +98,7 @@ public class TransactionController {
                 request.getAmount(),
                 request.getDescription()
         );
-        Transaction tx = withdrawUseCase.withdraw(command);
-        return ResponseEntity.ok(ApiResponse.success("Withdraw successful", TransactionResponse.fromDomain(tx)));
+        return respond("Withdraw successful", idempotentTransactionUseCase.withdraw(userId, key, command));
     }
 
     @PostMapping("/transfer")
@@ -95,12 +109,19 @@ public class TransactionController {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Same Idempotency-Key still in progress or lock conflict; retry with the same key",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "Idempotency-Key reused with a different request",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Source or target wallet not found",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     public ResponseEntity<ApiResponse<TransactionResponse>> transfer(
             @AuthenticationPrincipal Long userId,
+            @Parameter(description = "Client-generated UUID; the same key + same body executes only once (24h)", required = true)
+            @RequestHeader(IDEMPOTENCY_KEY_HEADER) String idempotencyKey,
             @Valid @RequestBody TransferRequest request) {
+        String key = requireUuid(idempotencyKey);
         Wallet wallet = getWalletUseCase.getWallet(userId);
         TransferCommand command = new TransferCommand(
                 wallet.getId(),
@@ -108,8 +129,7 @@ public class TransactionController {
                 request.getAmount(),
                 request.getDescription()
         );
-        Transaction tx = transferUseCase.transfer(command);
-        return ResponseEntity.ok(ApiResponse.success("Transfer successful", TransactionResponse.fromDomain(tx)));
+        return respond("Transfer successful", idempotentTransactionUseCase.transfer(userId, key, command));
     }
 
     @GetMapping
@@ -130,5 +150,25 @@ public class TransactionController {
                 .collect(Collectors.toList());
         return ResponseEntity.ok(ApiResponse.success(history));
     }
-}
 
+    private static String requireUuid(String key) {
+        try {
+            // Round-trip check rejects non-canonical forms such as "1-1-1-1-1".
+            String normalized = UUID.fromString(key.trim()).toString();
+            if (!normalized.equalsIgnoreCase(key.trim())) {
+                throw new IllegalArgumentException();
+            }
+            return normalized;
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException(IDEMPOTENCY_KEY_HEADER + " must be a UUID");
+        }
+    }
+
+    private static ResponseEntity<ApiResponse<TransactionResponse>> respond(String message, IdempotentResult result) {
+        ResponseEntity.BodyBuilder builder = ResponseEntity.ok();
+        if (result.replayed()) {
+            builder.header(IDEMPOTENT_REPLAYED_HEADER, "true");
+        }
+        return builder.body(ApiResponse.success(message, TransactionResponse.fromDomain(result.transaction())));
+    }
+}

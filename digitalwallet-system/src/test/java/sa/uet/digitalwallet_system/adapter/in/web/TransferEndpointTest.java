@@ -18,6 +18,7 @@ import sa.uet.digitalwallet_system.adapter.out.security.JwtTokenGenerator;
 import sa.uet.digitalwallet_system.application.port.in.GetWalletUseCase;
 import sa.uet.digitalwallet_system.application.port.out.*;
 import sa.uet.digitalwallet_system.application.service.TransactionService;
+import sa.uet.digitalwallet_system.application.service.idempotency.*;
 import sa.uet.digitalwallet_system.domain.model.*;
 
 import java.util.Optional;
@@ -34,7 +35,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "app.jwt.secret=transfer-endpoint-test-signing-key-2026", "app.jwt.expiration-ms=86400000"
 })
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtTokenGenerator.class,
-        TransactionService.class, GlobalExceptionHandler.class})
+        TransactionService.class, GlobalExceptionHandler.class,
+        IdempotentTransactionFacade.class, RetryingExecutor.class, IdempotentTxExecutor.class,
+        IdempotencyReplayReader.class})
 class TransferEndpointTest {
     private static final String PATH = "/api/v1/transactions/transfer";
     private static final String BODY = "{\"targetWalletNumber\":\"WAL20\",\"amount\":250,\"description\":\"Chuyen tien\"}";
@@ -43,12 +46,14 @@ class TransferEndpointTest {
     @MockitoBean GetWalletUseCase getWalletUseCase;
     @MockitoBean LoadWalletPort loadWalletPort;
     @MockitoBean WalletBalancePort walletBalancePort;
+    @MockitoBean IdempotencyPort idempotencyPort;
     @MockitoBean LoadLinkedBankPort loadLinkedBankPort;
     @MockitoBean SaveTransactionPort saveTransactionPort;
     @MockitoBean LoadTransactionPort loadTransactionPort;
     MockMvc mvc;
 
-    @BeforeEach void setUp() { mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build(); }
+    @BeforeEach void setUp() {
+        IdempotencyStubs.acceptAll(idempotencyPort); mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build(); }
 
     @Test void successDebitsSourceCreditsTargetAndRecordsTransfer() throws Exception {
         stub(wallet(10, 1000, "ACTIVE"), wallet(20, 500, "ACTIVE"));
@@ -131,7 +136,8 @@ class TransferEndpointTest {
 
     private org.springframework.test.web.servlet.ResultActions request(String body, String jwt) throws Exception {
         return mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON)
-                .header("Authorization", "Bearer " + jwt).content(body));
+                .header("Authorization", "Bearer " + jwt)
+                .header("Idempotency-Key", java.util.UUID.randomUUID().toString()).content(body));
     }
 
     private String token() { return tokenGenerator.generateToken(User.builder().id(99L)
