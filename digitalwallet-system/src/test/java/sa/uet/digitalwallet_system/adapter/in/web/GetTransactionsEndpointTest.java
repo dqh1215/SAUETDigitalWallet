@@ -43,7 +43,8 @@ class GetTransactionsEndpointTest {
     @Autowired JwtTokenGenerator tokenGenerator;
     @MockitoBean GetWalletUseCase getWalletUseCase;
     @MockitoBean LoadWalletPort loadWalletPort;
-    @MockitoBean SaveWalletPort saveWalletPort;
+    @MockitoBean WalletBalancePort walletBalancePort;
+    @MockitoBean sa.uet.digitalwallet_system.application.port.in.IdempotentTransactionUseCase idempotentTransactionUseCase;
     @MockitoBean LoadLinkedBankPort loadLinkedBankPort;
     @MockitoBean TransactionRepository repository;
     @MockitoBean TransactionEntityMapper mapper;

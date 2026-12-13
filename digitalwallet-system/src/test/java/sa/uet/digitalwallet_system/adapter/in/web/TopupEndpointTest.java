@@ -18,6 +18,7 @@ import sa.uet.digitalwallet_system.adapter.out.security.JwtTokenGenerator;
 import sa.uet.digitalwallet_system.application.port.in.GetWalletUseCase;
 import sa.uet.digitalwallet_system.application.port.out.*;
 import sa.uet.digitalwallet_system.application.service.TransactionService;
+import sa.uet.digitalwallet_system.application.service.idempotency.*;
 import sa.uet.digitalwallet_system.domain.exception.WalletNotFoundException;
 import sa.uet.digitalwallet_system.domain.model.*;
 
@@ -34,7 +35,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "app.jwt.secret=topup-endpoint-test-signing-key-2026", "app.jwt.expiration-ms=86400000"
 })
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtTokenGenerator.class,
-        TransactionService.class, GlobalExceptionHandler.class})
+        TransactionService.class, GlobalExceptionHandler.class,
+        IdempotentTransactionFacade.class, RetryingExecutor.class, IdempotentTxExecutor.class,
+        IdempotencyReplayReader.class})
 class TopupEndpointTest {
     private static final String PATH = "/api/v1/transactions/topup";
     private static final String BODY = "{\"linkedBankAccountId\":501,\"amount\":250,\"description\":\"Nap tien\"}";
@@ -42,13 +45,15 @@ class TopupEndpointTest {
     @Autowired JwtTokenGenerator tokenGenerator;
     @MockitoBean GetWalletUseCase getWalletUseCase;
     @MockitoBean LoadWalletPort loadWalletPort;
-    @MockitoBean SaveWalletPort saveWalletPort;
+    @MockitoBean WalletBalancePort walletBalancePort;
+    @MockitoBean IdempotencyPort idempotencyPort;
     @MockitoBean LoadLinkedBankPort loadLinkedBankPort;
     @MockitoBean SaveTransactionPort saveTransactionPort;
     @MockitoBean LoadTransactionPort loadTransactionPort;
     MockMvc mvc;
 
     @BeforeEach void setUp() {
+        IdempotencyStubs.acceptAll(idempotencyPort);
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     }
 
@@ -63,9 +68,7 @@ class TopupEndpointTest {
                 .andExpect(jsonPath("$.data.amount").value(250))
                 .andExpect(jsonPath("$.data.sourceWalletId").doesNotExist())
                 .andExpect(jsonPath("$.data.referenceCode").isNotEmpty());
-        var wallet = org.mockito.ArgumentCaptor.forClass(Wallet.class);
-        verify(saveWalletPort).save(wallet.capture());
-        assertEquals(1250L, wallet.getValue().getBalance());
+        verify(walletBalancePort).credit(10L, 250L);
         var tx = org.mockito.ArgumentCaptor.forClass(Transaction.class);
         verify(saveTransactionPort).save(tx.capture());
         assertEquals("TOPUP", tx.getValue().getType());
@@ -117,14 +120,14 @@ class TopupEndpointTest {
     @Test void missingWalletReturns404WithoutWrites() throws Exception {
         when(getWalletUseCase.getWallet(99L)).thenThrow(new WalletNotFoundException());
         request(BODY, token()).andExpect(status().isNotFound());
-        verifyNoInteractions(loadWalletPort, saveWalletPort, loadLinkedBankPort, saveTransactionPort);
+        verifyNoInteractions(loadWalletPort, walletBalancePort, loadLinkedBankPort, saveTransactionPort);
     }
 
     @Test void inactiveWalletReturns400WithoutWrites() throws Exception {
         when(getWalletUseCase.getWallet(99L)).thenReturn(wallet("INACTIVE"));
         when(loadWalletPort.loadById(10L)).thenReturn(Optional.of(wallet("INACTIVE")));
         request(BODY, token()).andExpect(status().isBadRequest());
-        verifyNoInteractions(saveWalletPort, loadLinkedBankPort, saveTransactionPort);
+        verifyNoInteractions(walletBalancePort, loadLinkedBankPort, saveTransactionPort);
     }
 
     @Test void foreignBankReturns404WithoutWrites() throws Exception {
@@ -132,19 +135,20 @@ class TopupEndpointTest {
         when(loadWalletPort.loadById(10L)).thenReturn(Optional.of(wallet("ACTIVE")));
         when(loadLinkedBankPort.loadByIdAndWalletId(501L, 10L)).thenReturn(Optional.empty());
         request(BODY, token()).andExpect(status().isNotFound());
-        verifyNoInteractions(saveWalletPort, saveTransactionPort);
+        verifyNoInteractions(walletBalancePort, saveTransactionPort);
     }
 
     @Test void unlinkedBankMustNotBeUsableForTopup() throws Exception {
         stub("ACTIVE", "UNLINKED");
         int actual = request(BODY, token()).andReturn().getResponse().getStatus();
         assertEquals(400, actual);
-        verifyNoInteractions(saveWalletPort, saveTransactionPort);
+        verifyNoInteractions(walletBalancePort, saveTransactionPort);
     }
 
     private org.springframework.test.web.servlet.ResultActions request(String body, String jwt) throws Exception {
         return mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON)
-                .header("Authorization", "Bearer " + jwt).content(body));
+                .header("Authorization", "Bearer " + jwt)
+                .header("Idempotency-Key", java.util.UUID.randomUUID().toString()).content(body));
     }
 
     private String token() {
@@ -164,10 +168,11 @@ class TopupEndpointTest {
                 LinkedBankAccount.builder().id(501L).walletId(10L).status(bankStatus).build()));
         when(saveTransactionPort.save(any(Transaction.class)))
                 .thenAnswer(call -> call.getArgument(0));
+        BalancePortStubs.simulate(walletBalancePort, wallet(walletStatus));
     }
 
     private void noBusinessCalls() {
-        verifyNoInteractions(getWalletUseCase, loadWalletPort, saveWalletPort,
+        verifyNoInteractions(getWalletUseCase, loadWalletPort, walletBalancePort,
                 loadLinkedBankPort, saveTransactionPort, loadTransactionPort);
     }
 }
