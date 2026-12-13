@@ -41,7 +41,7 @@ class WithdrawEndpointTest {
     @Autowired JwtTokenGenerator tokenGenerator;
     @MockitoBean GetWalletUseCase getWalletUseCase;
     @MockitoBean LoadWalletPort loadWalletPort;
-    @MockitoBean SaveWalletPort saveWalletPort;
+    @MockitoBean WalletBalancePort walletBalancePort;
     @MockitoBean LoadLinkedBankPort loadLinkedBankPort;
     @MockitoBean SaveTransactionPort saveTransactionPort;
     @MockitoBean LoadTransactionPort loadTransactionPort;
@@ -58,9 +58,7 @@ class WithdrawEndpointTest {
                 .andExpect(jsonPath("$.data.sourceWalletId").value(10))
                 .andExpect(jsonPath("$.data.linkedBankAccountId").value(501))
                 .andExpect(jsonPath("$.data.amount").value(250));
-        var wallet = org.mockito.ArgumentCaptor.forClass(Wallet.class);
-        verify(saveWalletPort).save(wallet.capture());
-        assertEquals(750L, wallet.getValue().getBalance());
+        verify(walletBalancePort).debit(10L, 250L);
         var tx = org.mockito.ArgumentCaptor.forClass(Transaction.class);
         verify(saveTransactionPort).save(tx.capture());
         assertEquals("WITHDRAW", tx.getValue().getType());
@@ -71,15 +69,15 @@ class WithdrawEndpointTest {
     @Test void fullBalanceCanBeWithdrawn() throws Exception {
         stub(250, "ACTIVE", "ACTIVE");
         request(BODY, token()).andExpect(status().isOk());
-        var wallet = org.mockito.ArgumentCaptor.forClass(Wallet.class);
-        verify(saveWalletPort).save(wallet.capture());
-        assertEquals(0L, wallet.getValue().getBalance());
+        verify(walletBalancePort).debit(10L, 250L);
     }
 
     @Test void insufficientBalanceReturns400WithoutWrites() throws Exception {
         stub(249, "ACTIVE", "ACTIVE");
-        request(BODY, token()).andExpect(status().isBadRequest());
-        verifyNoInteractions(saveWalletPort, saveTransactionPort);
+        request(BODY, token()).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsStringIgnoringCase("balance")));
+        verify(walletBalancePort).debit(10L, 250L);
+        verifyNoInteractions(saveTransactionPort);
     }
 
     @Test void missingBankIdReturns400() throws Exception {
@@ -111,21 +109,21 @@ class WithdrawEndpointTest {
     @Test void inactiveWalletReturns400WithoutWrites() throws Exception {
         stub(1000, "INACTIVE", "ACTIVE");
         request(BODY, token()).andExpect(status().isBadRequest());
-        verifyNoInteractions(saveWalletPort, saveTransactionPort);
+        verifyNoInteractions(walletBalancePort, saveTransactionPort);
     }
 
     @Test void foreignBankReturns404WithoutWrites() throws Exception {
         stub(1000, "ACTIVE", null);
         request(BODY, token()).andExpect(status().isNotFound());
         verify(loadLinkedBankPort).loadByIdAndWalletId(501L, 10L);
-        verifyNoInteractions(saveWalletPort, saveTransactionPort);
+        verifyNoInteractions(walletBalancePort, saveTransactionPort);
     }
 
     @Test void unlinkedBankMustNotBeUsableForWithdraw() throws Exception {
         stub(1000, "ACTIVE", "UNLINKED");
         int actual = request(BODY, token()).andReturn().getResponse().getStatus();
         assertEquals(400, actual);
-        verifyNoInteractions(saveWalletPort, saveTransactionPort);
+        verifyNoInteractions(walletBalancePort, saveTransactionPort);
     }
 
     private org.springframework.test.web.servlet.ResultActions request(String body, String jwt) throws Exception {
@@ -145,8 +143,9 @@ class WithdrawEndpointTest {
                 ? Optional.empty() : Optional.of(LinkedBankAccount.builder()
                 .id(501L).walletId(10L).status(bankStatus).build()));
         when(saveTransactionPort.save(any(Transaction.class))).thenAnswer(call -> call.getArgument(0));
+        BalancePortStubs.simulate(walletBalancePort, wallet);
     }
 
     private void noBusinessCalls() { verifyNoInteractions(getWalletUseCase, loadWalletPort,
-            saveWalletPort, loadLinkedBankPort, saveTransactionPort, loadTransactionPort); }
+            walletBalancePort, loadLinkedBankPort, saveTransactionPort, loadTransactionPort); }
 }
