@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import sa.uet.digitalwallet_system.application.port.in.*;
 import sa.uet.digitalwallet_system.application.port.out.*;
 import sa.uet.digitalwallet_system.domain.exception.*;
+import sa.uet.digitalwallet_system.domain.model.LinkedBankAccount;
 import sa.uet.digitalwallet_system.domain.model.Transaction;
 import sa.uet.digitalwallet_system.domain.model.Wallet;
 
@@ -34,8 +35,7 @@ public class TransactionService implements TopupUseCase, WithdrawUseCase, Transf
         }
 
         // Verify bank account belongs to user's wallet
-        loadLinkedBankPort.loadByIdAndWalletId(command.getLinkedBankAccountId(), wallet.getId())
-                .orElseThrow(LinkedBankNotFoundException::new);
+        requireActiveLinkedBank(command.getLinkedBankAccountId(), wallet.getId());
 
         // Credit wallet
         Wallet updated = wallet.withBalance(wallet.getBalance() + command.getAmount())
@@ -71,8 +71,7 @@ public class TransactionService implements TopupUseCase, WithdrawUseCase, Transf
         }
 
         // Verify bank account belongs to user's wallet
-        loadLinkedBankPort.loadByIdAndWalletId(command.getLinkedBankAccountId(), wallet.getId())
-                .orElseThrow(LinkedBankNotFoundException::new);
+        requireActiveLinkedBank(command.getLinkedBankAccountId(), wallet.getId());
 
         // Debit wallet
         Wallet updated = wallet.withBalance(wallet.getBalance() - command.getAmount())
@@ -138,5 +137,13 @@ public class TransactionService implements TopupUseCase, WithdrawUseCase, Transf
     @Transactional(readOnly = true)
     public List<Transaction> getTransactions(Long walletId) {
         return loadTransactionPort.loadByWalletId(walletId);
+    }
+
+    private void requireActiveLinkedBank(Long linkedBankAccountId, Long walletId) {
+        LinkedBankAccount bank = loadLinkedBankPort.loadByIdAndWalletId(linkedBankAccountId, walletId)
+                .orElseThrow(LinkedBankNotFoundException::new);
+        if (!"ACTIVE".equals(bank.getStatus())) {
+            throw new LinkedBankNotActiveException();
+        }
     }
 }
