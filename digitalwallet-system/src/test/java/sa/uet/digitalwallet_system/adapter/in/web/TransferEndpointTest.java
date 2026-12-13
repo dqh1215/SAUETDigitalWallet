@@ -98,7 +98,7 @@ class TransferEndpointTest {
     }
 
     @Test void missingTargetReturns404WithoutWrites() throws Exception {
-        when(getWalletUseCase.getWallet(99L)).thenReturn(wallet(10, 1000, "ACTIVE"));
+        when(getWalletUseCase.getWallet(99L, null)).thenReturn(wallet(10, 1000, "ACTIVE"));
         when(loadWalletPort.loadById(10L)).thenReturn(Optional.of(wallet(10, 1000, "ACTIVE")));
         when(loadWalletPort.loadByWalletNumber("WAL20")).thenReturn(Optional.empty());
         request(BODY, token()).andExpect(status().isNotFound());
@@ -149,7 +149,7 @@ class TransferEndpointTest {
     }
 
     private void stub(Wallet source, Wallet target) {
-        when(getWalletUseCase.getWallet(99L)).thenReturn(source);
+        when(getWalletUseCase.getWallet(99L, null)).thenReturn(source);
         when(loadWalletPort.loadById(10L)).thenReturn(Optional.of(source));
         when(loadWalletPort.loadByWalletNumber("WAL20")).thenReturn(Optional.of(target));
         when(saveTransactionPort.save(any(Transaction.class))).thenAnswer(call -> call.getArgument(0));

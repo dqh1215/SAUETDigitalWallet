@@ -143,7 +143,7 @@ class WithdrawEndpointTest {
     private void stub(long balance, String walletStatus, String bankStatus) {
         Wallet wallet = Wallet.builder().id(10L).userId(99L).walletNumber("WAL10")
                 .balance(balance).status(walletStatus).build();
-        when(getWalletUseCase.getWallet(99L)).thenReturn(wallet);
+        when(getWalletUseCase.getWallet(99L, null)).thenReturn(wallet);
         when(loadWalletPort.loadById(10L)).thenReturn(Optional.of(wallet));
         when(loadLinkedBankPort.loadByIdAndWalletId(501L, 10L)).thenReturn(bankStatus == null
                 ? Optional.empty() : Optional.of(LinkedBankAccount.builder()
