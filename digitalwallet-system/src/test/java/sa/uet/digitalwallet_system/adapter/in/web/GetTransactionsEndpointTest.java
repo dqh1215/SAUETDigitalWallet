@@ -44,6 +44,7 @@ class GetTransactionsEndpointTest {
     @MockitoBean GetWalletUseCase getWalletUseCase;
     @MockitoBean LoadWalletPort loadWalletPort;
     @MockitoBean WalletBalancePort walletBalancePort;
+    @MockitoBean sa.uet.digitalwallet_system.application.port.in.IdempotentTransactionUseCase idempotentTransactionUseCase;
     @MockitoBean LoadLinkedBankPort loadLinkedBankPort;
     @MockitoBean TransactionRepository repository;
     @MockitoBean TransactionEntityMapper mapper;
