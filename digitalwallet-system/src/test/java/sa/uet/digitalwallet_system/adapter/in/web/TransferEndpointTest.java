@@ -85,6 +85,13 @@ class TransferEndpointTest {
         verifyNoInteractions(saveTransactionPort);
     }
 
+    @Test void differentCurrencyReturns400WithoutWrites() throws Exception {
+        stub(wallet(10, 1000, "ACTIVE").withCurrency("VND"), wallet(20, 500, "ACTIVE").withCurrency("USD"));
+        request(BODY, token()).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("different currencies")));
+        noWrites();
+    }
+
     @Test void inactiveSourceReturns400WithoutWrites() throws Exception {
         stub(wallet(10, 1000, "INACTIVE"), wallet(20, 500, "ACTIVE"));
         request(BODY, token()).andExpect(status().isBadRequest());
