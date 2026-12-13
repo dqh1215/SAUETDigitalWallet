@@ -15,9 +15,11 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import sa.uet.digitalwallet_system.adapter.in.web.dto.request.LoginRequest;
 import sa.uet.digitalwallet_system.adapter.in.web.dto.request.RegisterRequest;
+import sa.uet.digitalwallet_system.adapter.out.persistence.IdempotencyPersistenceAdapter;
 import sa.uet.digitalwallet_system.adapter.out.persistence.LinkedBankPersistenceAdapter;
 import sa.uet.digitalwallet_system.adapter.out.persistence.TransactionPersistenceAdapter;
 import sa.uet.digitalwallet_system.adapter.out.persistence.UserPersistenceAdapter;
+import sa.uet.digitalwallet_system.adapter.out.persistence.WalletBalanceAdapter;
 import sa.uet.digitalwallet_system.adapter.out.persistence.WalletPersistenceAdapter;
 import sa.uet.digitalwallet_system.adapter.out.security.JwtTokenGenerator;
 import sa.uet.digitalwallet_system.application.port.in.LoginCommand;
@@ -72,6 +74,12 @@ class SecurityIntegrationTest {
 
     @MockitoBean
     private TransactionPersistenceAdapter transactionPersistenceAdapter;
+
+    @MockitoBean
+    private WalletBalanceAdapter walletBalanceAdapter;
+
+    @MockitoBean
+    private IdempotencyPersistenceAdapter idempotencyPersistenceAdapter;
 
     @MockitoBean
     private PlatformTransactionManager transactionManager;
