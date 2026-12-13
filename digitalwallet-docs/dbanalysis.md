@@ -8,7 +8,7 @@
 ### 1.1. Phạm vi nghiệp vụ (Scope)
 Hệ thống Cơ sở dữ liệu (CSDL) Ví điện tử Digital Wallet (Pha 1) được thiết kế tập trung vào các nghiệp vụ cốt lõi:
 1. **Quản lý danh tính người dùng (Users):** Đăng ký, xác thực đăng nhập, phân quyền cơ bản (`ROLE_USER`).
-2. **Quản lý ví tài khoản (Wallets):** Mỗi người dùng sở hữu 1 ví chính, lưu trữ số dư tức thời, kiểm soát trạng thái ví (`ACTIVE`, `FROZEN`, `CLOSED`).
+2. **Quản lý ví tài khoản (Wallets):** Mỗi người dùng có ví VND mặc định và tối đa một ví USD, mỗi ví có số dư và trạng thái riêng (`ACTIVE`, `FROZEN`, `CLOSED`).
 3. **Liên kết tài khoản ngân hàng (Linked Bank Accounts):** Quản lý liên kết/hủy liên kết tài khoản ngân hàng (xóa mềm).
 4. **Sổ cái giao dịch bất biến (Transactions Ledger):** Xử lý 3 nghiệp vụ tài chính nền tảng:
    - **Nạp tiền (TOPUP):** Ngân hàng liên kết $\rightarrow$ Ví.
@@ -22,8 +22,7 @@ Hệ thống Cơ sở dữ liệu (CSDL) Ví điện tử Digital Wallet (Pha 1)
 
 ### 1.3. Các nguyên lý thiết kế tài chính tối quan trọng
 1. **Nguyên tắc tiền tệ nguyên số (Integer Currency Representation):**
-   - Đơn vị tiền tệ chuẩn là **Việt Nam Đồng (VND)**.
-   - Kiểu dữ liệu sử dụng là `BIGINT` (đơn vị: đồng).
+   - Số dư dùng kiểu `BIGINT`. Đơn vị là đồng cho VND và cent cho USD.
    - **Tuyệt đối không dùng `FLOAT` hoặc `DOUBLE`:** Tránh hoàn toàn lỗi sai số làm tròn dấu phẩy động (IEEE 754 floating-point rounding errors). `BIGINT` có giá trị tối đa lên tới $9 \times 10^{18}$, hoàn toàn đáp ứng quy mô giao dịch tài chính hàng ngàn tỷ đồng mà không bao giờ lo tràn số.
 2. **Nguyên tắc không xóa lan truyền (Zero Cascade Policy):**
    - Toàn bộ các khóa ngoại (Foreign Keys) sử dụng hành vi mặc định `RESTRICT` (hoặc `NO ACTION`), **không sử dụng `ON DELETE CASCADE` hay `ON UPDATE CASCADE`**.
@@ -41,7 +40,7 @@ Hệ thống Cơ sở dữ liệu (CSDL) Ví điện tử Digital Wallet (Pha 1)
 
 ```mermaid
 erDiagram
-    USERS ||--|| WALLETS : "owns (1:1)"
+    USERS ||--|{ WALLETS : "owns one VND and optionally one USD"
     WALLETS ||--o{ LINKED_BANK_ACCOUNTS : "links (1:N)"
     WALLETS ||--o{ TRANSACTIONS : "source of (1:N)"
     WALLETS ||--o{ TRANSACTIONS : "target of (1:N)"
@@ -59,9 +58,12 @@ erDiagram
 
     WALLETS {
         BIGINT id PK "AUTO_INCREMENT"
-        BIGINT user_id FK,UK "NOT NULL"
+        BIGINT user_id FK "UNIQUE with currency"
         VARCHAR(30) wallet_number UK "NOT NULL"
-        BIGINT balance ">= 0, default 0"
+        BIGINT balance ">= 0, VND dong or USD cent"
+        VARCHAR(3) currency "VND, USD"
+        TINYINT is_default "1 for VND, 0 for USD"
+        BIGINT default_marker UK "generated"
         VARCHAR(20) status "ACTIVE, FROZEN, CLOSED"
         BIGINT version "Optimistic locking (@Version)"
         DATETIME(3) created_at "CURRENT_TIMESTAMP(3)"
@@ -122,16 +124,22 @@ Quản lý tài khoản ví điện tử của từng khách hàng, nắm giữ 
 | Tên cột | Kiểu dữ liệu | Nullable | Mặc định | Khóa / Ràng buộc | Ý nghĩa nghiệp vụ |
 | :--- | :--- | :---: | :--- | :--- | :--- |
 | `id` | `BIGINT` | NO | `AUTO_INCREMENT` | `PRIMARY KEY` | Định danh duy nhất của ví. |
-| `user_id` | `BIGINT` | NO | Không | `FK -> users(id)`, `UNIQUE (uq_wallets_user)` | Người dùng sở hữu ví (tỉ lệ 1:1 trong Pha 1). |
+| `user_id` | `BIGINT` | NO | Không | `FK -> users(id)`, `UNIQUE (user_id, currency)` | Chủ sở hữu ví. |
 | `wallet_number` | `VARCHAR(30)` | NO | Không | `UNIQUE (uq_wallets_number)` | Mã định danh số ví công khai để nhận chuyển tiền (VD: 10-12 số ngẫu nhiên/số điện thoại). |
-| `balance` | `BIGINT` | NO | `0` | `CHECK (balance >= 0)` | Số dư khả dụng hiện tại (Đơn vị: VNĐ). |
+| `balance` | `BIGINT` | NO | `0` | `CHECK (balance >= 0)` | Số dư khả dụng theo đồng hoặc cent tùy `currency`. |
+| `currency` | `VARCHAR(3)` | NO | `'VND'` | `chk_wallets_currency` | Mã tiền tệ VND hoặc USD, phân biệt chữ hoa và chữ thường. |
+| `is_default` | `TINYINT(1)` | NO | `1` | `chk_wallets_default_currency` | Ví VND có giá trị `1`, ví USD có giá trị `0`. |
+| `default_marker` | `BIGINT` | YES | Cột sinh tự động | `UNIQUE (uq_wallets_one_default)` | Nhận `user_id` với ví mặc định và `NULL` với ví USD. |
 | `status` | `VARCHAR(20)` | NO | `'ACTIVE'` | `CHECK (status IN ('ACTIVE', 'FROZEN', 'CLOSED'))` | Trạng thái hoạt động của ví. |
 | `version` | `BIGINT` | NO | `0` | Không | Phiên bản phục vụ **Khóa lạc quan (Optimistic Locking)** của JPA/Hibernate. |
 | `created_at` | `DATETIME(3)` | NO | `CURRENT_TIMESTAMP(3)` | Không | Thời điểm tạo ví. |
 | `updated_at` | `DATETIME(3)` | NO | `CURRENT_TIMESTAMP(3) ON UPDATE` | Không | Thời điểm có biến động số dư hoặc trạng thái ví gần nhất. |
 
 #### Chi tiết Ràng buộc & Chỉ mục:
-- **`uq_wallets_user`:** Thiết lập quan hệ nghiêm ngặt **1 User = 1 Ví**. Nếu trong tương lai muốn mở rộng 1 User có nhiều ví (ví dụ: ví thanh toán, ví tiết kiệm), chỉ cần `ALTER TABLE DROP CONSTRAINT uq_wallets_user`.
+- `uq_wallets_user_currency` thay thế `uq_wallets_user`, vừa giới hạn một ví mỗi loại cho mỗi người dùng, vừa hỗ trợ khóa ngoại `fk_wallets_user`.
+- `uq_wallets_number` duy trì tính duy nhất của số ví toàn hệ thống. Khi MySQL báo trùng chỉ mục này lúc tạo ví, backend sinh số khác và thử lại tối đa ba lần tính cả lần đầu.
+- `chk_wallets_currency` giới hạn hai loại tiền tệ. `chk_wallets_default_currency` và `uq_wallets_one_default` kiểm tra cờ và tính duy nhất của ví mặc định. Luồng đăng ký tạo ví VND cùng tài khoản.
+- Migration cập nhật bảng `wallets` qua một lệnh `ALTER TABLE`, gán các giá trị mặc định `VND` và `1` cho ví cũ. ID, số ví, số dư, phiên bản và thời gian được giữ nguyên, cùng các khóa ngoại từ liên kết ngân hàng và lịch sử giao dịch.
 - **`chk_wallets_balance (balance >= 0)`:** **Ràng buộc an toàn phòng thủ tối thượng.** Bất kỳ giao dịch chuyển tiền hoặc rút tiền nào nếu tầng ứng dụng tính toán sai sót dẫn đến số dư bị âm, MySQL Engine sẽ chủ động hủy bỏ (Abort) câu lệnh và Rollback transaction ngay lập tức.
 - **`chk_wallets_status`:** Đảm bảo chỉ nhận 3 trạng thái chuẩn:
   - `ACTIVE`: Hoạt động bình thường.
@@ -141,7 +149,7 @@ Quản lý tài khoản ví điện tử của từng khách hàng, nắm giữ 
 ---
 
 ### 3.3. Bảng `linked_bank_accounts` (Tài khoản ngân hàng liên kết)
-Lưu trữ thông tin liên kết ngân hàng phục vụ nạp và rút tiền. Hỗ trợ mô hình xóa mềm (Soft Delete).
+Lưu trữ thông tin liên kết ngân hàng theo từng `wallet_id`. Truy vấn danh sách lọc theo ví và trạng thái `ACTIVE`. Hủy liên kết tra cứu theo cả ID liên kết và ID ví, sau đó cập nhật trạng thái và thời gian hủy.
 
 | Tên cột | Kiểu dữ liệu | Nullable | Mặc định | Khóa / Ràng buộc | Ý nghĩa nghiệp vụ |
 | :--- | :--- | :---: | :--- | :--- | :--- |

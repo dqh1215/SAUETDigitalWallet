@@ -4,6 +4,8 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -69,13 +71,22 @@ class UnlinkBankEndpointTest {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     }
 
-    @Test
-    void activeAccountIsSoftUnlinkedForAuthenticatedWallet() throws Exception {
-        stubWallet(USER_ID, WALLET_ID);
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void activeAccountIsSoftUnlinkedForDefaultOrExplicitWallet(boolean explicitWallet) throws Exception {
+        long selectedWalletId = explicitWallet ? 11L : WALLET_ID;
+        var request = delete(ENDPOINT).header("Authorization", "Bearer " + tokenFor(USER_ID));
+        if (explicitWallet) {
+            request.param("walletId", Long.toString(selectedWalletId));
+            when(getWalletUseCase.getWallet(USER_ID, selectedWalletId)).thenReturn(Wallet.builder()
+                    .id(selectedWalletId).userId(USER_ID).currency("USD").isDefault(false).build());
+        } else {
+            stubWallet(USER_ID, selectedWalletId);
+        }
         LinkedBankAccountJpaEntity originalEntity = new LinkedBankAccountJpaEntity();
         originalEntity.setId(BANK_ID);
-        LinkedBankAccount original = bank(WALLET_ID, "ACTIVE");
-        when(repository.findByIdAndWalletId(BANK_ID, WALLET_ID)).thenReturn(Optional.of(originalEntity));
+        LinkedBankAccount original = bank(selectedWalletId, "ACTIVE");
+        when(repository.findByIdAndWalletId(BANK_ID, selectedWalletId)).thenReturn(Optional.of(originalEntity));
         when(mapper.toDomain(originalEntity)).thenReturn(original);
         when(mapper.toEntity(any(LinkedBankAccount.class))).thenAnswer(invocation -> {
             LinkedBankAccount changed = invocation.getArgument(0);
@@ -88,7 +99,7 @@ class UnlinkBankEndpointTest {
         });
         when(repository.save(any(LinkedBankAccountJpaEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        unlinkWithToken(ENDPOINT, tokenFor(USER_ID))
+        mockMvc.perform(request)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(200))
                 .andExpect(jsonPath("$.message").value("Bank account unlinked successfully"))
@@ -99,7 +110,7 @@ class UnlinkBankEndpointTest {
         verify(mapper).toEntity(changedCaptor.capture());
         LinkedBankAccount changed = changedCaptor.getValue();
         assertEquals(BANK_ID, changed.getId());
-        assertEquals(WALLET_ID, changed.getWalletId());
+        assertEquals(selectedWalletId, changed.getWalletId());
         assertEquals("UNLINKED", changed.getStatus());
         assertEquals(original.getBankCode(), changed.getBankCode());
         assertEquals(original.getBankName(), changed.getBankName());
@@ -108,7 +119,7 @@ class UnlinkBankEndpointTest {
         assertEquals(LINKED_AT, changed.getLinkedAt());
         assertNotNull(changed.getUnlinkedAt());
         assertFalse(changed.getUnlinkedAt().isBefore(LINKED_AT));
-        verify(repository).findByIdAndWalletId(BANK_ID, WALLET_ID);
+        verify(repository).findByIdAndWalletId(BANK_ID, selectedWalletId);
         verify(repository).save(any(LinkedBankAccountJpaEntity.class));
         verify(repository, never()).delete(any(LinkedBankAccountJpaEntity.class));
     }
@@ -210,6 +221,35 @@ class UnlinkBankEndpointTest {
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.status").value(500))
                 .andExpect(jsonPath("$.path").value(ENDPOINT));
+    }
+
+    @Test
+    void cannotUnlinkBankFromAnotherWalletOfSameUser() throws Exception {
+        long usdWalletId = 11L;
+        when(getWalletUseCase.getWallet(USER_ID, usdWalletId)).thenReturn(Wallet.builder()
+                .id(usdWalletId).userId(USER_ID).currency("USD").isDefault(false).build());
+        when(repository.findByIdAndWalletId(BANK_ID, usdWalletId)).thenReturn(Optional.empty());
+
+        mockMvc.perform(delete(ENDPOINT).param("walletId", String.valueOf(usdWalletId))
+                        .header("Authorization", "Bearer " + tokenFor(USER_ID)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Linked bank account not found"));
+
+        verify(repository).findByIdAndWalletId(BANK_ID, usdWalletId);
+        verifyNoMoreInteractions(repository);
+        verifyNoInteractions(mapper);
+    }
+
+    @Test
+    void foreignWalletIdReturns404BeforeLookingUpBankAccount() throws Exception {
+        when(getWalletUseCase.getWallet(USER_ID, 20L)).thenThrow(new WalletNotFoundException());
+
+        mockMvc.perform(delete(ENDPOINT).param("walletId", "20")
+                        .header("Authorization", "Bearer " + tokenFor(USER_ID)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Wallet not found"));
+
+        verifyNoInteractions(repository, mapper);
     }
 
     private ResultActions unlinkWithToken(String path, String token) throws Exception {

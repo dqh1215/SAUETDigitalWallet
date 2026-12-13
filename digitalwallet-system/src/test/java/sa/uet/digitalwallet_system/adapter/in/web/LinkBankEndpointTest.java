@@ -261,6 +261,50 @@ class LinkBankEndpointTest {
         response.andExpect(status().isBadRequest());
     }
 
+    @Test
+    void linksBankToExplicitUsdWallet() throws Exception {
+        long usdWalletId = 11L;
+        when(getWalletUseCase.getWallet(USER_ID, usdWalletId)).thenReturn(Wallet.builder()
+                .id(usdWalletId).userId(USER_ID).currency("USD").isDefault(false).build());
+        stubSuccessfulSave();
+
+        mockMvc.perform(post(ENDPOINT).param("walletId", String.valueOf(usdWalletId))
+                        .header("Authorization", "Bearer " + validToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validRequest())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.walletId").value(usdWalletId))
+                .andExpect(jsonPath("$.data.accountNumberMasked").value("******6789"));
+
+        verify(saveLinkedBankPort).save(argThat(bank -> bank.getWalletId().equals(usdWalletId)));
+        verify(getWalletUseCase, never()).getWallet(USER_ID);
+    }
+
+    @Test
+    void foreignWalletIdReturns404WithoutSavingBankAccount() throws Exception {
+        when(getWalletUseCase.getWallet(USER_ID, 20L)).thenThrow(new WalletNotFoundException());
+
+        mockMvc.perform(post(ENDPOINT).param("walletId", "20")
+                        .header("Authorization", "Bearer " + validToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validRequest())))
+                .andExpect(status().isNotFound());
+
+        verifyNoInteractions(saveLinkedBankPort, loadLinkedBankPort);
+    }
+
+    @Test
+    void invalidWalletIdReturns400BeforeOwnerLookupOrSave() throws Exception {
+        mockMvc.perform(post(ENDPOINT).param("walletId", "invalid")
+                        .header("Authorization", "Bearer " + validToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validRequest())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid ID: walletId"));
+
+        verifyNoInteractions(getWalletUseCase, saveLinkedBankPort, loadLinkedBankPort);
+    }
+
     private ResultActions postJson(Map<String, String> request) throws Exception {
         return mockMvc.perform(post(ENDPOINT).header("Authorization", "Bearer " + validToken)
                 .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)));

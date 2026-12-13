@@ -14,6 +14,8 @@ public class Wallet {
     Long userId;
     String walletNumber;
     Long balance;
+    String currency;
+    Boolean isDefault;
     String status;
     Long version;
     LocalDateTime createdAt;

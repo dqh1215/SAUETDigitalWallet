@@ -56,6 +56,7 @@ class GetLinkedBanksEndpointTest {
     private static final String TEST_SECRET = "get-linked-banks-endpoint-test-signing-key-2026";
     private static final long USER_ID = 99L;
     private static final long WALLET_ID = 10L;
+    private static final long USD_WALLET_ID = 11L;
 
     @Autowired
     private WebApplicationContext context;
@@ -192,6 +193,45 @@ class GetLinkedBanksEndpointTest {
                 .andExpect(jsonPath("$.status").value(500))
                 .andExpect(jsonPath("$.error").value("Internal Server Error"))
                 .andExpect(jsonPath("$.path").value(ENDPOINT));
+    }
+
+    @Test
+    void explicitWalletIdQueriesOnlyThatWallet() throws Exception {
+        when(getWalletUseCase.getWallet(USER_ID, USD_WALLET_ID)).thenReturn(Wallet.builder()
+                .id(USD_WALLET_ID).userId(USER_ID).currency("USD").isDefault(false).build());
+        LinkedBankAccountJpaEntity entity = new LinkedBankAccountJpaEntity();
+        when(repository.findByWalletIdAndStatus(USD_WALLET_ID, "ACTIVE")).thenReturn(List.of(entity));
+        when(mapper.toDomain(entity)).thenReturn(bank(501L, USD_WALLET_ID, "VCB", "******6789"));
+
+        mockMvc.perform(get(ENDPOINT).param("walletId", String.valueOf(USD_WALLET_ID))
+                        .header("Authorization", "Bearer " + tokenFor(USER_ID)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].walletId").value(USD_WALLET_ID));
+
+        verify(repository).findByWalletIdAndStatus(USD_WALLET_ID, "ACTIVE");
+        verifyNoMoreInteractions(repository);
+    }
+
+    @Test
+    void foreignWalletIdReturns404WithoutReadingBankAccounts() throws Exception {
+        when(getWalletUseCase.getWallet(USER_ID, 20L)).thenThrow(new WalletNotFoundException());
+
+        mockMvc.perform(get(ENDPOINT).param("walletId", "20")
+                        .header("Authorization", "Bearer " + tokenFor(USER_ID)))
+                .andExpect(status().isNotFound());
+
+        verifyNoInteractions(repository, mapper);
+    }
+
+    @Test
+    void invalidWalletIdReturns400BeforeOwnerLookup() throws Exception {
+        mockMvc.perform(get(ENDPOINT).param("walletId", "invalid")
+                        .header("Authorization", "Bearer " + tokenFor(USER_ID)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid ID: walletId"));
+
+        verifyNoInteractions(getWalletUseCase, repository, mapper);
     }
 
     private ResultActions getWithToken(String token) throws Exception {

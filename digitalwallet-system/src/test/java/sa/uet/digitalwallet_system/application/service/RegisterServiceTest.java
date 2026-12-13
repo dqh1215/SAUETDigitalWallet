@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import sa.uet.digitalwallet_system.application.port.in.RegisterCommand;
 import sa.uet.digitalwallet_system.application.port.out.PasswordEncoderPort;
@@ -15,6 +16,7 @@ import sa.uet.digitalwallet_system.domain.model.User;
 import sa.uet.digitalwallet_system.domain.model.Wallet;
 
 import java.time.LocalDateTime;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,6 +34,12 @@ class RegisterServiceTest {
     @Mock
     private PasswordEncoderPort passwordEncoderPort;
 
+    @Mock
+    private WalletNumberGenerator walletNumberGenerator;
+
+    @Mock
+    private WalletCreationRetry walletCreationRetry;
+
     @InjectMocks
     private RegisterService registerService;
 
@@ -40,13 +48,14 @@ class RegisterServiceTest {
     @BeforeEach
     void setUp() {
         command = new RegisterCommand("john_doe", "password123", "John Doe", "john@example.com");
+        when(walletCreationRetry.execute(eq("VND"), any())).thenAnswer(invocation ->
+                invocation.<Supplier<User>>getArgument(1).get());
     }
 
     @Test
     void register_Success() {
-        when(saveUserPort.existsByUsername("john_doe")).thenReturn(false);
-        when(saveUserPort.existsByEmail("john@example.com")).thenReturn(false);
         when(passwordEncoderPort.encode("password123")).thenReturn("hashed_pw");
+        when(walletNumberGenerator.generate()).thenReturn("123456789012");
 
         User savedUser = User.builder()
                 .id(1L)
@@ -59,14 +68,26 @@ class RegisterServiceTest {
                 .build();
 
         when(saveUserPort.save(any(User.class))).thenReturn(savedUser);
-        when(saveWalletPort.save(any(Wallet.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
         User result = registerService.register(command);
 
         assertNotNull(result);
         assertEquals(1L, result.getId());
         assertEquals("john_doe", result.getUsername());
-        verify(saveWalletPort, times(1)).save(any(Wallet.class));
+        ArgumentCaptor<Wallet> walletCaptor = ArgumentCaptor.forClass(Wallet.class);
+        var saveOrder = inOrder(saveUserPort, saveWalletPort);
+        saveOrder.verify(saveUserPort).save(any(User.class));
+        saveOrder.verify(saveWalletPort).save(walletCaptor.capture());
+        Wallet wallet = walletCaptor.getValue();
+        assertAll(
+                () -> assertEquals(1L, wallet.getUserId()),
+                () -> assertEquals("123456789012", wallet.getWalletNumber()),
+                () -> assertEquals("VND", wallet.getCurrency()),
+                () -> assertTrue(wallet.getIsDefault()),
+                () -> assertEquals(0L, wallet.getBalance()),
+                () -> assertEquals(0L, wallet.getVersion()),
+                () -> assertEquals("ACTIVE", wallet.getStatus()),
+                () -> assertNotNull(wallet.getCreatedAt()),
+                () -> assertEquals(wallet.getCreatedAt(), wallet.getUpdatedAt()));
     }
 
     @Test
@@ -81,7 +102,6 @@ class RegisterServiceTest {
 
     @Test
     void register_DuplicateEmail_ThrowsException() {
-        when(saveUserPort.existsByUsername("john_doe")).thenReturn(false);
         when(saveUserPort.existsByEmail("john@example.com")).thenReturn(true);
 
         DuplicateUserException ex = assertThrows(DuplicateUserException.class, () -> registerService.register(command));
