@@ -8,6 +8,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.test.context.ActiveProfiles;
 import sa.uet.digitalwallet_system.application.port.in.*;
+import sa.uet.digitalwallet_system.domain.exception.CurrencyMismatchException;
 import sa.uet.digitalwallet_system.domain.exception.IdempotencyKeyReuseException;
 import sa.uet.digitalwallet_system.domain.exception.InsufficientBalanceException;
 
@@ -174,6 +175,24 @@ class TransactionConcurrencyIntegrationTest {
         assertEquals(40, count(outcomes, IdempotentResult.class), "failures: " + failures(outcomes));
         assertEquals(20_000L, balance(a.walletId) + balance(b.walletId));
         assertEquals(10_000L, balance(a.walletId));
+    }
+
+    // ---------- currencies ----------
+
+    @Test
+    void transferFromVndToUsdWalletIsRejectedAndBalancesUnchanged() {
+        Account a = newAccount(1_000);
+        Account b = newAccount(0);
+        Long usdWalletId = insert("""
+                INSERT INTO wallets (user_id, wallet_number, balance, status, currency, is_default)
+                VALUES (?, ?, 0, 'ACTIVE', 'USD', 0)""", b.userId, "P3USD" + b.userId);
+
+        assertThrows(CurrencyMismatchException.class, () -> useCase.transfer(a.userId,
+                UUID.randomUUID().toString(), new TransferCommand(a.walletId, walletNumber(usdWalletId), 100L, null)));
+
+        assertEquals(1_000L, balance(a.walletId));
+        assertEquals(0L, balance(usdWalletId));
+        assertEquals(0, ledgerRows(a.walletId));
     }
 
     // ---------- helpers ----------
