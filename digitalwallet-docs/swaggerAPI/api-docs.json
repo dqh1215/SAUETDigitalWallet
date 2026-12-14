@@ -2,11 +2,11 @@
     "openapi": "3.1.0",
     "info": {
         "title": "Digital Wallet API",
-        "description": "RESTful API specification for Phase 1 of Digital Wallet system (SA UET)",
+        "description": "RESTful API specification for Phase 2 of Digital Wallet system (SA UET): multi-wallet, idempotent and race-safe transactions, paginated history",
         "contact": {
             "name": "SA UET Digital Wallet Team"
         },
-        "version": "1.0.0"
+        "version": "2.0.0"
     },
     "servers": [
         {
@@ -38,6 +38,106 @@
         }
     ],
     "paths": {
+        "/api/v1/wallets": {
+            "get": {
+                "tags": [
+                    "Wallet"
+                ],
+                "summary": "List current user's wallets",
+                "operationId": "listWallets",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseListWalletResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Wallet"
+                ],
+                "summary": "Create a wallet in VND or USD",
+                "operationId": "createWallet",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateWalletRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Wallet created",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseWalletResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Unsupported currency",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseWalletResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Currency already exists",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseWalletResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
         "/api/v1/transactions/withdraw": {
             "post": {
                 "tags": [
@@ -46,6 +146,27 @@
                 "summary": "Withdraw money",
                 "description": "Transfers money from wallet to linked bank account",
                 "operationId": "withdraw",
+                "parameters": [
+                    {
+                        "name": "walletId",
+                        "in": "query",
+                        "description": "Wallet to use; defaults to the user's default wallet",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Client-generated UUID; the same key + same body executes only once (24h)",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
                 "requestBody": {
                     "content": {
                         "application/json": {
@@ -79,6 +200,26 @@
                     },
                     "401": {
                         "description": "Not authenticated",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Same Idempotency-Key still in progress or lock conflict; retry with the same key",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Idempotency-Key reused with a different request",
                         "content": {
                             "*/*": {
                                 "schema": {
@@ -123,6 +264,27 @@
                 "summary": "Transfer money",
                 "description": "Transfers money from caller's wallet to another wallet by wallet number",
                 "operationId": "transfer",
+                "parameters": [
+                    {
+                        "name": "walletId",
+                        "in": "query",
+                        "description": "Wallet to use; defaults to the user's default wallet",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Client-generated UUID; the same key + same body executes only once (24h)",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
                 "requestBody": {
                     "content": {
                         "application/json": {
@@ -156,6 +318,26 @@
                     },
                     "401": {
                         "description": "Not authenticated",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Same Idempotency-Key still in progress or lock conflict; retry with the same key",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Idempotency-Key reused with a different request",
                         "content": {
                             "*/*": {
                                 "schema": {
@@ -200,6 +382,27 @@
                 "summary": "Topup wallet",
                 "description": "Transfers money from linked bank account to wallet",
                 "operationId": "topup",
+                "parameters": [
+                    {
+                        "name": "walletId",
+                        "in": "query",
+                        "description": "Wallet to use; defaults to the user's default wallet",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Client-generated UUID; the same key + same body executes only once (24h)",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
                 "requestBody": {
                     "content": {
                         "application/json": {
@@ -233,6 +436,26 @@
                     },
                     "401": {
                         "description": "Not authenticated",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Same Idempotency-Key still in progress or lock conflict; retry with the same key",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Idempotency-Key reused with a different request",
                         "content": {
                             "*/*": {
                                 "schema": {
@@ -275,8 +498,18 @@
                     "Linked Banks"
                 ],
                 "summary": "Get linked bank accounts",
-                "description": "Returns active linked bank accounts for current user's wallet",
                 "operationId": "getLinkedBanks",
+                "parameters": [
+                    {
+                        "name": "walletId",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "Linked bank accounts retrieved",
@@ -293,7 +526,7 @@
                         "content": {
                             "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
+                                    "$ref": "#/components/schemas/ApiResponseListLinkedBankResponse"
                                 }
                             }
                         }
@@ -303,7 +536,7 @@
                         "content": {
                             "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
+                                    "$ref": "#/components/schemas/ApiResponseListLinkedBankResponse"
                                 }
                             }
                         }
@@ -330,8 +563,18 @@
                     "Linked Banks"
                 ],
                 "summary": "Link a new bank account",
-                "description": "Links a bank account to the authenticated user's wallet",
                 "operationId": "linkBank",
+                "parameters": [
+                    {
+                        "name": "walletId",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
                 "requestBody": {
                     "content": {
                         "application/json": {
@@ -368,7 +611,7 @@
                         "content": {
                             "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
+                                    "$ref": "#/components/schemas/ApiResponseLinkedBankResponse"
                                 }
                             }
                         }
@@ -378,7 +621,7 @@
                         "content": {
                             "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
+                                    "$ref": "#/components/schemas/ApiResponseLinkedBankResponse"
                                 }
                             }
                         }
@@ -525,13 +768,60 @@
                 }
             }
         },
+        "/api/v1/wallets/{id}": {
+            "get": {
+                "tags": [
+                    "Wallet"
+                ],
+                "summary": "Get a wallet owned by the current user",
+                "operationId": "getWallet",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseWalletResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
         "/api/v1/wallets/me": {
             "get": {
                 "tags": [
                     "Wallet"
                 ],
                 "summary": "Get current user's wallet",
-                "description": "Retrieves wallet details and current balance for the authenticated user",
+                "description": "Retrieves the default VND wallet",
                 "operationId": "getMyWallet",
                 "responses": {
                     "200": {
@@ -545,7 +835,7 @@
                         }
                     },
                     "401": {
-                        "description": "Not authenticated – invalid or missing JWT",
+                        "description": "Not authenticated",
                         "content": {
                             "*/*": {
                                 "schema": {
@@ -555,7 +845,7 @@
                         }
                     },
                     "404": {
-                        "description": "Wallet not found for current user",
+                        "description": "Wallet not found",
                         "content": {
                             "*/*": {
                                 "schema": {
@@ -588,15 +878,57 @@
                     "Transactions"
                 ],
                 "summary": "Get transaction history",
-                "description": "Retrieves all inbound and outbound transactions for the current user's wallet",
+                "description": "Inbound and outbound transactions of the selected (or default) wallet, newest first. Cursor-paginated: pass the previous page's nextCursor as cursor to get older entries.",
                 "operationId": "getTransactions",
+                "parameters": [
+                    {
+                        "name": "walletId",
+                        "in": "query",
+                        "description": "Wallet to use; defaults to the user's default wallet",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "Page size, 1-100",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 20
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "description": "nextCursor from the previous page; omit for the first page",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
-                        "description": "Transaction history retrieved",
+                        "description": "Transaction history page retrieved",
                         "content": {
                             "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseListTransactionResponse"
+                                    "$ref": "#/components/schemas/ApiResponseTransactionPageResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid limit or cursor",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
                                 }
                             }
                         }
@@ -645,13 +977,21 @@
                     "Linked Banks"
                 ],
                 "summary": "Unlink bank account",
-                "description": "Soft-deletes a linked bank account by setting status to UNLINKED",
                 "operationId": "unlinkBank",
                 "parameters": [
                     {
                         "name": "id",
                         "in": "path",
                         "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "walletId",
+                        "in": "query",
+                        "required": false,
                         "schema": {
                             "type": "integer",
                             "format": "int64"
@@ -674,7 +1014,7 @@
                         "content": {
                             "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
+                                    "$ref": "#/components/schemas/ApiResponseVoid"
                                 }
                             }
                         }
@@ -684,7 +1024,7 @@
                         "content": {
                             "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
+                                    "$ref": "#/components/schemas/ApiResponseVoid"
                                 }
                             }
                         }
@@ -710,6 +1050,74 @@
     },
     "components": {
         "schemas": {
+            "CreateWalletRequest": {
+                "type": "object",
+                "properties": {
+                    "currency": {
+                        "type": "string",
+                        "minLength": 1
+                    }
+                },
+                "required": [
+                    "currency"
+                ]
+            },
+            "ApiResponseWalletResponse": {
+                "type": "object",
+                "properties": {
+                    "timestamp": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "status": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/WalletResponse"
+                    }
+                }
+            },
+            "WalletResponse": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "userId": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "walletNumber": {
+                        "type": "string"
+                    },
+                    "balance": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "isDefault": {
+                        "type": "boolean"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                }
+            },
             "WithdrawRequest": {
                 "type": "object",
                 "properties": {
@@ -1077,57 +1485,7 @@
                     }
                 }
             },
-            "ApiResponseWalletResponse": {
-                "type": "object",
-                "properties": {
-                    "timestamp": {
-                        "type": "string",
-                        "format": "date-time"
-                    },
-                    "status": {
-                        "type": "integer",
-                        "format": "int32"
-                    },
-                    "message": {
-                        "type": "string"
-                    },
-                    "data": {
-                        "$ref": "#/components/schemas/WalletResponse"
-                    }
-                }
-            },
-            "WalletResponse": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "userId": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "walletNumber": {
-                        "type": "string"
-                    },
-                    "balance": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "status": {
-                        "type": "string"
-                    },
-                    "createdAt": {
-                        "type": "string",
-                        "format": "date-time"
-                    },
-                    "updatedAt": {
-                        "type": "string",
-                        "format": "date-time"
-                    }
-                }
-            },
-            "ApiResponseListTransactionResponse": {
+            "ApiResponseListWalletResponse": {
                 "type": "object",
                 "properties": {
                     "timestamp": {
@@ -1144,8 +1502,44 @@
                     "data": {
                         "type": "array",
                         "items": {
+                            "$ref": "#/components/schemas/WalletResponse"
+                        }
+                    }
+                }
+            },
+            "ApiResponseTransactionPageResponse": {
+                "type": "object",
+                "properties": {
+                    "timestamp": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "status": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/TransactionPageResponse"
+                    }
+                }
+            },
+            "TransactionPageResponse": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
                             "$ref": "#/components/schemas/TransactionResponse"
                         }
+                    },
+                    "nextCursor": {
+                        "type": "string"
+                    },
+                    "hasMore": {
+                        "type": "boolean"
                     }
                 }
             },
