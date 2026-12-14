@@ -95,6 +95,12 @@ class WithdrawEndpointTest {
         noBusinessCalls();
     }
 
+    @Test void amountAboveMaximumReturns400() throws Exception {
+        request("{\"linkedBankAccountId\":501,\"amount\":1000000000001}", token()).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.amount").value("Amount must not exceed 1000000000000"));
+        noBusinessCalls();
+    }
+
     @Test void missingAmountReturns400() throws Exception {
         request("{\"linkedBankAccountId\":501}", token()).andExpect(status().isBadRequest());
         noBusinessCalls();

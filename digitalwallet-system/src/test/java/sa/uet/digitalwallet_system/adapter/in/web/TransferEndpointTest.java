@@ -124,6 +124,12 @@ class TransferEndpointTest {
         noBusinessCalls();
     }
 
+    @Test void amountAboveMaximumReturns400() throws Exception {
+        request("{\"targetWalletNumber\":\"WAL20\",\"amount\":1000000000001}", token()).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.amount").value("Amount must not exceed 1000000000000"));
+        noBusinessCalls();
+    }
+
     @Test void missingAmountReturns400() throws Exception {
         request("{\"targetWalletNumber\":\"WAL20\"}", token())
                 .andExpect(status().isBadRequest());
