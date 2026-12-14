@@ -8,6 +8,7 @@ import sa.uet.digitalwallet_system.application.port.out.*;
 import sa.uet.digitalwallet_system.domain.exception.*;
 import sa.uet.digitalwallet_system.domain.model.LinkedBankAccount;
 import sa.uet.digitalwallet_system.domain.model.Transaction;
+import sa.uet.digitalwallet_system.domain.model.TransactionCursor;
 import sa.uet.digitalwallet_system.domain.model.Wallet;
 
 import java.time.LocalDateTime;
@@ -114,6 +115,22 @@ public class TransactionService implements TopupUseCase, WithdrawUseCase, Transf
     @Transactional(readOnly = true)
     public List<Transaction> getTransactions(Long walletId) {
         return loadTransactionPort.loadByWalletId(walletId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TransactionPage getTransactionPage(Long walletId, TransactionCursor after, int limit) {
+        if (limit < 1 || limit > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException("limit must be between 1 and " + MAX_PAGE_SIZE);
+        }
+        // Fetch one extra row to know whether another page exists, without a COUNT(*).
+        List<Transaction> rows = loadTransactionPort.loadPageByWalletId(
+                walletId, after == null ? TransactionCursor.START : after, limit + 1);
+        if (rows.size() <= limit) {
+            return new TransactionPage(rows, null);
+        }
+        List<Transaction> items = rows.subList(0, limit);
+        return new TransactionPage(List.copyOf(items), TransactionCursor.of(items.get(limit - 1)));
     }
 
     private Wallet loadActiveWallet(Long walletId) {
