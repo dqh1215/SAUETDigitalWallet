@@ -94,6 +94,12 @@ class TopupEndpointTest {
         noBusinessCalls();
     }
 
+    @Test void amountAboveMaximumReturns400() throws Exception {
+        request("{\"linkedBankAccountId\":501,\"amount\":1000000000001}", token()).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.amount").value("Amount must not exceed 1000000000000"));
+        noBusinessCalls();
+    }
+
     @Test void negativeAmountReturns400() throws Exception {
         request("{\"linkedBankAccountId\":501,\"amount\":-1}", token())
                 .andExpect(status().isBadRequest());
