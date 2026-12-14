@@ -61,11 +61,13 @@ ERD Schema:
 
 ```mermaid
 erDiagram
-    USERS ||--|| WALLETS : "owns (1:1)"
+    USERS ||--|{ WALLETS : "owns (1:N, VND default + optional USD)"
     WALLETS ||--o{ LINKED_BANK_ACCOUNTS : "links (1:N)"
     WALLETS ||--o{ TRANSACTIONS : "source of (1:N)"
     WALLETS ||--o{ TRANSACTIONS : "target of (1:N)"
     LINKED_BANK_ACCOUNTS ||--o{ TRANSACTIONS : "funds via (1:N)"
+    USERS ||--o{ IDEMPOTENCY_KEYS : "sends (1:N)"
+    TRANSACTIONS |o--o| IDEMPOTENCY_KEYS : "result of"
 
     USERS {
         BIGINT id PK "AUTO_INCREMENT"
@@ -73,17 +75,19 @@ erDiagram
         VARCHAR(255) password_hash "BCrypt hash"
         VARCHAR(100) full_name "NOT NULL"
         VARCHAR(100) email UK "NOT NULL"
-        VARCHAR(20) role "ROLE_USER, ROLE_ADMIN"
+        VARCHAR(20) role "ROLE_USER"
         DATETIME(3) created_at "CURRENT_TIMESTAMP(3)"
     }
 
     WALLETS {
         BIGINT id PK "AUTO_INCREMENT"
-        BIGINT user_id FK,UK "NOT NULL"
+        BIGINT user_id FK "NOT NULL"
         VARCHAR(30) wallet_number UK "NOT NULL"
-        BIGINT balance ">= 0, default 0"
+        BIGINT balance ">= 0, minor unit (dong / cent)"
+        VARCHAR(3) currency "VND, USD; UK (user_id, currency)"
+        TINYINT is_default "1 only for VND; one default per user"
         VARCHAR(20) status "ACTIVE, FROZEN, CLOSED"
-        BIGINT version "Optimistic locking (@Version)"
+        BIGINT version "bumped by atomic UPDATE"
         DATETIME(3) created_at "CURRENT_TIMESTAMP(3)"
         DATETIME(3) updated_at "ON UPDATE CURRENT_TIMESTAMP(3)"
     }
@@ -102,14 +106,24 @@ erDiagram
 
     TRANSACTIONS {
         BIGINT id PK "AUTO_INCREMENT"
-        VARCHAR(36) reference_code UK "UUID v4 (Idempotency Key)"
+        VARCHAR(36) reference_code UK "UUID v4, server-generated"
         VARCHAR(20) type "TRANSFER, TOPUP, WITHDRAW"
-        BIGINT source_wallet_id FK "NULLable"
-        BIGINT target_wallet_id FK "NULLable"
+        BIGINT source_wallet_id FK "NULLable; idx (source, created_at, id)"
+        BIGINT target_wallet_id FK "NULLable; idx (target, created_at, id)"
         BIGINT linked_bank_account_id FK "NULLable"
         BIGINT amount "> 0"
         VARCHAR(255) description "NULLable"
         DATETIME(3) created_at "CURRENT_TIMESTAMP(3)"
+    }
+
+    IDEMPOTENCY_KEYS {
+        BIGINT id PK "AUTO_INCREMENT"
+        BIGINT user_id "NOT NULL; UK (user_id, idem_key)"
+        VARCHAR(64) idem_key "client UUID (Idempotency-Key)"
+        CHAR(64) request_hash "SHA-256 of normalized request"
+        BIGINT transaction_id FK "result to replay"
+        DATETIME(3) created_at "CURRENT_TIMESTAMP(3)"
+        DATETIME(3) expires_at "created_at + 24h; cleaned hourly"
     }
 ```
 
@@ -127,30 +141,40 @@ erDiagram
 
 ### 3.2. Quản lý Ví điện tử (`/api/v1/wallets`)
 
-| Phương thức | Endpoint             | Quyền hạn     | Mô tả                                                                                             |
-| :---------- | :------------------- | :------------ | :------------------------------------------------------------------------------------------------ |
-| `GET`       | `/api/v1/wallets/me` | Authenticated | Lấy thông tin ví, số ví định danh (`wallet_number`), số dư khả dụng (`balance`) và trạng thái ví. |
+| Phương thức | Endpoint               | Quyền hạn     | Mô tả                                                                 |
+| :---------- | :--------------------- | :------------ | :-------------------------------------------------------------------- |
+| `GET`       | `/api/v1/wallets`      | Authenticated | Danh sách ví của người dùng (ví mặc định VND đứng đầu).              |
+| `POST`      | `/api/v1/wallets`      | Authenticated | Tạo ví mới theo `currency` (`VND`/`USD`), tối đa một ví mỗi loại tiền. |
+| `GET`       | `/api/v1/wallets/{id}` | Authenticated | Chi tiết một ví của người dùng (`404` nếu không thuộc người dùng).    |
+| `GET`       | `/api/v1/wallets/me`   | Authenticated | Ví mặc định (giữ tương thích Pha 1).                                  |
 
 ### 3.3. Liên kết Ngân hàng (`/api/v1/linked-banks`)
 
+Cả ba endpoint nhận `?walletId=` tùy chọn để chọn ví (mặc định ví VND).
+
 | Phương thức | Endpoint                    | Quyền hạn     | Mô tả                                                                          |
 | :---------- | :-------------------------- | :------------ | :----------------------------------------------------------------------------- |
-| `POST`      | `/api/v1/linked-banks`      | Authenticated | Liên kết tài khoản ngân hàng (mã hóa/che số tài khoản `account_number_masked`). |
+| `POST`      | `/api/v1/linked-banks`      | Authenticated | Liên kết tài khoản ngân hàng (chỉ lưu số tài khoản đã che `account_number_masked`). |
 | `GET`       | `/api/v1/linked-banks`      | Authenticated | Lấy danh sách các tài khoản ngân hàng đang kích hoạt (`ACTIVE`) của ví.         |
 | `DELETE`    | `/api/v1/linked-banks/{id}` | Authenticated | Hủy liên kết tài khoản ngân hàng (Soft-delete: cập nhật trạng thái `UNLINKED`). |
 
 ### 3.4. Giao dịch Tài chính (`/api/v1/transactions`)
 
+Các endpoint nhận `?walletId=` tùy chọn. Ba lệnh `POST` **bắt buộc header `Idempotency-Key`** (UUID): gửi lại cùng key + cùng body trả lại đúng kết quả cũ (header `Idempotent-Replayed: true`) mà không trừ tiền lần nữa.
+
 | Phương thức | Endpoint                         | Quyền hạn     | Mô tả                                                                      |
 | :---------- | :------------------------------- | :------------ | :------------------------------------------------------------------------- |
-| `POST`      | `/api/v1/transactions/topup`    | Authenticated | Nạp tiền từ tài khoản ngân hàng liên kết vào ví.                           |
-| `POST`      | `/api/v1/transactions/withdraw` | Authenticated | Rút tiền từ ví về tài khoản ngân hàng liên kết (kiểm tra số dư khả dụng). |
-| `POST`      | `/api/v1/transactions/transfer` | Authenticated | Chuyển tiền nội bộ sang ví khác theo số ví (`target_wallet_number`).       |
-| `GET`       | `/api/v1/transactions`          | Authenticated | Lấy lịch sử giao dịch (nạp, rút, chuyển, nhận tiền) của ví.                |
+| `POST`      | `/api/v1/transactions/topup`    | Authenticated | Nạp tiền từ tài khoản ngân hàng liên kết (đang `ACTIVE`) vào ví.           |
+| `POST`      | `/api/v1/transactions/withdraw` | Authenticated | Rút tiền từ ví về tài khoản ngân hàng liên kết; không bao giờ để số dư âm. |
+| `POST`      | `/api/v1/transactions/transfer` | Authenticated | Chuyển tiền sang ví khác cùng loại tiền theo `targetWalletNumber`.          |
+| `GET`       | `/api/v1/transactions`          | Authenticated | Lịch sử giao dịch của ví, mới nhất trước, phân trang `?limit=&cursor=`.    |
 
 
 ---
 ## 4. Kiểm thử tải
+
+> Kết quả dưới đây là của **Pha 1** (trước cải tiến). Kết quả Pha 2 sẽ được bổ sung trong báo cáo stress test mới.
+
 
 Bài Stress Test chạy trong 30 phút, tăng tải qua 10 bậc (mỗi bậc thêm 200 tài khoản và 100 RPS) với tổng cộng **315,555 requests**.
 - Báo cáo chi tiết: [digitalwallet-docs/stress-test/Report.md](digitalwallet-docs/stress-test/Report.md)
@@ -174,13 +198,51 @@ Bài Stress Test chạy trong 30 phút, tăng tải qua 10 bậc (mỗi bậc th
 ![Luồng thực thi MySQL](digitalwallet-docs/stress-test/figures/results/results_final/stress/plots/system_mysql_threads.png)
 
 ---
-## 5. Gợi ý các cải tiến cho Pha 2
+## 5. Chạy dự án
+
+```bash
+cp .env.example .env    # đổi mật khẩu và APP_JWT_SECRET trước khi dùng thật
+make up                 # build + chạy MySQL và app; Swagger UI: http://localhost:8080/swagger-ui.html
+```
+
+MySQL chạy các file migration trong `digitalwallet-database/` theo thứ tự **chỉ khi volume dữ liệu còn trống**:
+
+1. `digitalwallet_p1.sql` — schema Pha 1
+2. `digitalwallet_multiwallet.sql` — nhiều ví / loại tiền
+3. `digitalwallet_p2_idempotency.sql` — bảng `idempotency_keys`
+4. `digitalwallet_p3_history_index.sql` — index cho lịch sử phân trang
+
+App chạy với `ddl-auto=validate`: nếu schema thiếu migration, app dừng ngay khi khởi động thay vì tự sửa bảng. Muốn dựng lại từ đầu (**xóa toàn bộ dữ liệu**): `make clean && make up`. Với database đang có dữ liệu Pha 1, làm theo [multiwallet-integration](digitalwallet-docs/multiwallet-integration.md) rồi chạy tiếp file 3 và 4.
+
+Chạy test (cần MySQL test ở cổng 3307 với đủ 4 migration, cấu hình trong `src/test/resources/application-test.properties`):
+
+```bash
+cd digitalwallet-system && SPRING_PROFILES_ACTIVE=test ./gradlew test
+```
+
+---
+## 6. Pha 2 — Các cải tiến đã thực hiện
+
+Đề bài Pha 2: [digitalwallet-docs/phase2_suggestion](digitalwallet-docs/phase2_suggestion.md). Chi tiết hành vi API: [apicontract](digitalwallet-docs/apicontract.md).
+
+| Vấn đề ở Pha 1 | Cải tiến |
+| :-- | :-- |
+| User–Wallet 1:1 | 1:N: ví VND mặc định + tối đa một ví USD; chọn ví bằng `walletId`, kiểm tra quyền sở hữu; chặn chuyển khác loại tiền. |
+| **UC1** — gửi lại request có thể trừ tiền nhiều lần | Header `Idempotency-Key` theo người dùng: key, số dư và sổ cái commit trong **cùng một transaction**; request trùng chờ request đầu commit rồi nhận lại đúng kết quả; cùng key khác nội dung trả `422`. |
+| **UC2** — đọc số dư rồi ghi lại, phụ thuộc `@Version`, 1.119 lỗi `409` trong stress test | Trừ/cộng bằng một câu `UPDATE … WHERE balance >= :amount`; chuyển tiền khóa hai ví theo thứ tự ID để tránh deadlock; tự thử lại tối đa 3 lần khi tranh chấp khóa; giới hạn thời gian chờ khóa 5 giây. |
+| Lỗi nhỏ | Không còn nạp/rút qua ngân hàng đã hủy liên kết; body sai / tham số sai kiểu trả `400` thay vì `500`; lỗi `500` không lộ SQL. |
+| Lịch sử giao dịch trả toàn bộ | Phân trang keyset bằng cursor; query `UNION ALL` + index `(wallet, created_at, id)` đọc đúng `limit` dòng thay vì quét cả lịch sử. |
+
+Kiểm chứng: 235 test (unit, endpoint, tích hợp MySQL). Trên MySQL thật: 20 request cùng `Idempotency-Key` chỉ tạo **1** giao dịch; số dư 100 với hai lệnh 60 đồng thời → đúng 1 thành công, còn 40; 10 lệnh rút 20 đồng thời → đúng 5 thành công; 40 lệnh chuyển chéo A↔B không lỗi và bảo toàn tổng tiền.
+
+---
+## 7. Gợi ý cải tiến cho Pha 2 (từ nhóm Pha 1)
 
 - Phase 2 - suggestion: [digitalwallet-docs/phase2_suggestion](digitalwallet-docs/phase2_suggestion.md)
-### 5.1. Về Business
+### 7.1. Về Business
 
 - Thay đổi quan hệ giữa User và Wallet thành 1 - N để một User có thể quản lý nhiều ví (ví USD, VNĐ,...)
-### 5.2. Về một số use-cases liên quan tới race condition
+### 7.2. Về một số use-cases liên quan tới race condition
 
 - Use-case 1: Khi yêu cầu data từ frontend được gửi nhiều lần, back-end trả về kết quả giống nhau cho những request này. Vậy vấn đề mình gợi ý để các bạn giải quyết là làm sao cho khi thanh toán được khởi tạo, hệ thống payment cần trừ tiền đúng 1 lần để sao cho một message với cùng một nội dung thì được gửi đúng 1 lần tới user.
 - Use-case 2: Số dư hiện tại của User là N, User thực hiện cùng lúc hai request chuyển tiền với lần lượt số tiền là A và B (A + B > N). Cả hai request đều đọc số dư N trước khi bất kỳ request nào cập nhật dữ liệu ==> Cả hai đều nghĩ giao dịch hợp lệ. Vậy các bạn phải giải quyết vấn đề nếu một trong hai transaction thành công trước thì transaction còn lại phải bị từ chối.
