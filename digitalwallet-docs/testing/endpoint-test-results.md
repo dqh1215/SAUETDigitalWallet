@@ -1,6 +1,6 @@
 # Kết quả kiểm thử các endpoint bổ sung
 
-File này lưu kết quả test chức năng cho các phần còn thiếu của baseline. Mỗi endpoint được bổ sung sẽ có một mục riêng; bảng dưới chỉ phản ánh tiến độ của đợt bổ sung này.
+File này lưu kết quả test chức năng cho các phần còn thiếu của baseline. Kết quả sau Pha 2 ở [mục 1b](#1b-kết-quả-sau-pha-2). Mỗi endpoint được bổ sung sẽ có một mục riêng; bảng dưới chỉ phản ánh tiến độ của đợt bổ sung này.
 
 ## 1. Tiến độ
 
@@ -13,6 +13,36 @@ File này lưu kết quả test chức năng cho các phần còn thiếu của 
 | `POST /api/v1/transactions/withdraw` | Đã chạy, có lỗi cần sửa | 11 ca: 10 PASS, 1 FAIL |
 | `POST /api/v1/transactions/transfer` | Đã chạy | 11 ca: 11 PASS, 0 FAIL |
 | `GET /api/v1/transactions` | Đã chạy | 7 ca: 7 PASS, 0 FAIL |
+
+## 1b. Kết quả sau Pha 2
+
+Chạy lại toàn bộ test suite ngày **14/12/2026** trên `main` sau khi gộp các PR Pha 2, với MySQL 8.4 đã chạy đủ 4 migration (`SPRING_PROFILES_ACTIVE=test ./gradlew test`): **235 ca, 235 PASS, 0 FAIL**.
+
+Các ca FAIL của baseline đã được sửa:
+
+| Ca | Baseline | Sau Pha 2 | Sửa ở |
+| --- | --- | --- | --- |
+| LB-28 — có JWT nhưng không gửi body | `500` | `400` | `GlobalExceptionHandler` xử lý `HttpMessageNotReadableException` |
+| LB-29 — JSON sai cú pháp | `500` | `400` | như trên |
+| ULB-09 — ID đường dẫn không phải số | `500` | `400` | `GlobalExceptionHandler` xử lý `MethodArgumentTypeMismatchException` |
+| TU-12 — nạp qua liên kết `UNLINKED` | `200` | `400` | `TransactionService` kiểm tra liên kết đang `ACTIVE` |
+| WD-11 — rút qua liên kết `UNLINKED` | `200` | `400` | như trên |
+
+Số ca theo bộ test (đã gồm các ca mới của Pha 2):
+
+| Bộ test | Số ca | Ghi chú |
+| --- | ---: | --- |
+| `LinkBankEndpointTest` / `GetLinkedBanksEndpointTest` / `UnlinkBankEndpointTest` | 32 / 11 / 13 | thêm chọn ví bằng `walletId` |
+| `TopupEndpointTest` / `WithdrawEndpointTest` / `TransferEndpointTest` | 12 / 11 / 12 | trừ/cộng qua `WalletBalancePort`; chặn khác loại tiền |
+| `GetTransactionsEndpointTest` | 12 | phân trang `limit`/`cursor` |
+| `IdempotencyHeaderEndpointTest` / `TransactionWalletSelectionEndpointTest` | 7 / 8 | header `Idempotency-Key`, `walletId` |
+| `WalletEndpointTest` | 10 | API nhiều ví |
+| `TransactionConcurrencyIntegrationTest` (MySQL) | 9 | UC1, UC2, chuyển chéo, khác loại tiền |
+| `TransactionHistoryPagingPersistenceTest` (MySQL) | 3 | đi hết các trang, trùng `created_at` |
+| `WalletBalancePersistenceTest` / `IdempotencyPersistenceTest` (MySQL) | 12 / 6 | tầng lưu trữ |
+| Các bộ còn lại (service, idempotency, handler, codec, mapper, security, context) | 77 | |
+
+Hồi quy end-to-end bằng Newman trên stack Docker (`make up && make api-test`, [collection](../postman/)): **42 request, 60 assertion, 0 lỗi**.
 
 ## 2. Liên kết ngân hàng — POST /api/v1/linked-banks
 
