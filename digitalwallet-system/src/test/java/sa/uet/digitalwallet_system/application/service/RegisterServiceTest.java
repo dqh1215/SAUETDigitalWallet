@@ -48,8 +48,26 @@ class RegisterServiceTest {
     @BeforeEach
     void setUp() {
         command = new RegisterCommand("john_doe", "password123", "John Doe", "john@example.com");
-        when(walletCreationRetry.execute(eq("VND"), any())).thenAnswer(invocation ->
+        lenient().when(walletCreationRetry.execute(eq("VND"), any())).thenAnswer(invocation ->
                 invocation.<Supplier<User>>getArgument(1).get());
+    }
+
+    @Test
+    void passwordIsHashedOnceEvenWhenWalletCreationIsRetried() {
+        when(passwordEncoderPort.encode("password123")).thenReturn("hashed_pw");
+        when(walletNumberGenerator.generate()).thenReturn("111111111111", "222222222222");
+        when(saveUserPort.save(any(User.class))).thenReturn(User.builder().id(1L).build());
+        // Simulate WalletCreationRetry running the operation twice (first attempt collided).
+        when(walletCreationRetry.execute(eq("VND"), any())).thenAnswer(invocation -> {
+            Supplier<User> op = invocation.getArgument(1);
+            op.get();
+            return op.get();
+        });
+
+        registerService.register(command);
+
+        verify(passwordEncoderPort, times(1)).encode("password123");
+        verify(saveUserPort, times(2)).save(argThat(u -> "hashed_pw".equals(u.getPasswordHash())));
     }
 
     @Test
