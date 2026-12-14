@@ -1,14 +1,54 @@
-# Hợp đồng API — Digital Wallet baseline pha 1
+# Hợp đồng API — Digital Wallet pha 2
 
-Tài liệu này mô tả API của baseline hiện tại, đối chiếu với [OpenAPI 3.1 JSON](swaggerAPI/api-docs.json), controller và DTO trong `digitalwallet-system`. Các ví dụ thời gian và định danh chỉ nhằm minh họa.
+Tài liệu này mô tả API sau Pha 2, đối chiếu với [OpenAPI 3.1 JSON](swaggerAPI/api-docs.json), controller và DTO trong `digitalwallet-system`. Các ví dụ thời gian và định danh chỉ nhằm minh họa.
+
+Thay đổi so với Pha 1, tóm tắt:
+
+| Nhóm | Thay đổi |
+| --- | --- |
+| Ví | Một người dùng có nhiều ví: ví VND mặc định và tối đa một ví USD. Thêm `GET/POST /wallets`, `GET /wallets/{id}`. |
+| Chọn ví | Các API liên kết ngân hàng và giao dịch nhận query `walletId` tùy chọn; bỏ trống là ví mặc định. |
+| Idempotency | `POST` topup/withdraw/transfer **bắt buộc** header `Idempotency-Key` (UUID). Gửi lại cùng key + cùng body trả lại đúng kết quả cũ, không trừ tiền lần nữa. |
+| Đồng thời | Số dư được cập nhật nguyên tử; hai lệnh chi đồng thời vượt số dư thì đúng một lệnh thành công. |
+| Lịch sử | `GET /transactions` phân trang bằng cursor; `data` đổi từ mảng sang `{items, nextCursor, hasMore}`. |
+| Lỗi | Thêm `409` (đang xử lý / tranh chấp khóa, kèm `Retry-After`) và `422` (dùng lại key cho request khác). Lỗi 500 không còn lộ chi tiết nội bộ. |
 
 ## 1. Quy ước chung
 
 - Base path: `/api/v1`. Request có body dùng `Content-Type: application/json`.
 - `POST /auth/register` và `POST /auth/login` là public. Các API nghiệp vụ yêu cầu `Authorization: Bearer <access_token>`.
-- Số tiền dùng số nguyên VND (`Long` trong Java), phải lớn hơn 0. Không dùng số thực cho số dư hoặc số tiền giao dịch.
+- Số tiền là số nguyên theo **đơn vị nhỏ nhất của loại tiền**: đồng với VND, cent với USD. Phải lớn hơn 0. Không quy đổi tỷ giá.
 - Trường `timestamp` và các trường `createdAt`/`updatedAt`/`linkedAt`/`unlinkedAt` do backend dùng `LocalDateTime`. Giá trị JSON không kèm múi giờ; client không nên mặc định hậu tố `Z` là UTC.
-- Pha 1 lưu thông tin tài khoản ngân hàng liên kết để mô phỏng nạp/rút; chưa tích hợp với hệ thống ngân hàng thật.
+- Thông tin ngân hàng liên kết chỉ dùng để mô phỏng nạp/rút; chưa tích hợp ngân hàng thật.
+
+### Chọn ví bằng `walletId`
+
+Các endpoint dưới `/linked-banks` và `/transactions` nhận query `walletId` (số nguyên) tùy chọn:
+
+- Không truyền: dùng ví mặc định (ví VND) của người gọi.
+- Ví không tồn tại **hoặc không thuộc người gọi**: `404`. Backend không phân biệt hai trường hợp để không lộ ví của người khác.
+- Không phải số: `400`.
+
+### Idempotency-Key
+
+Ba endpoint làm thay đổi số dư (`/transactions/topup`, `/withdraw`, `/transfer`) bắt buộc header:
+
+```
+Idempotency-Key: 3f1c2b8e-6a4d-4e7f-9b21-0c5d8a7e6f10
+```
+
+| Tình huống | Kết quả |
+| --- | --- |
+| Thiếu header hoặc không phải UUID | `400` |
+| Lần đầu với key này | Thực thi, `200` |
+| Gửi lại cùng key, cùng nội dung, lần đầu đã thành công | `200`, trả **đúng** giao dịch cũ (cùng `referenceCode`), kèm header `Idempotent-Replayed: true`. Không thay đổi số dư. |
+| Gửi lại cùng key nhưng khác nội dung (khác số tiền, ví, đích, mô tả…) | `422` |
+| Lần đầu thất bại do lỗi nghiệp vụ (thiếu tiền, ví không hoạt động…) | Không lưu key; client có thể gửi lại cùng key sau khi sửa nguyên nhân. |
+| Request cùng key đang được xử lý, hoặc tranh chấp khóa DB sau khi backend đã tự thử lại | `409` kèm `Retry-After: 1`; client gửi lại **cùng key, cùng body**. |
+
+- Key có phạm vi theo người dùng: hai người dùng khác nhau dùng cùng một key không ảnh hưởng nhau.
+- Backend giữ key **24 giờ**. Client không gửi lại một yêu cầu cũ sau thời hạn này.
+- "Nội dung" được so sánh sau khi đã xác định ví, nên cùng body nhưng khác `walletId` cũng là request khác.
 
 ### Phản hồi thành công
 
@@ -16,7 +56,7 @@ HTTP status trùng với `status` trong body. `data` có dạng đối tượng 
 
 ```json
 {
-  "timestamp": "2026-10-28T10:00:00",
+  "timestamp": "2026-12-14T10:00:00",
   "status": 200,
   "message": "Success",
   "data": {}
@@ -25,11 +65,11 @@ HTTP status trùng với `status` trong body. `data` có dạng đối tượng 
 
 ### Phản hồi lỗi
 
-Lỗi do `GlobalExceptionHandler` xử lý dùng các trường dưới đây; `errors` chỉ xuất hiện khi có chi tiết lỗi validation. Phản hồi `401`/`403` do lớp Spring Security tạo trực tiếp có thể chỉ gồm `status`, `error` và `message`.
+Mọi lỗi nghiệp vụ và lỗi request do `GlobalExceptionHandler` xử lý, cùng một cấu trúc; `errors` chỉ xuất hiện khi có chi tiết lỗi validation. Phản hồi `401`/`403` do lớp Spring Security tạo trực tiếp chỉ gồm `status`, `error` và `message`.
 
 ```json
 {
-  "timestamp": "2026-10-28T10:00:00",
+  "timestamp": "2026-12-14T10:00:00",
   "status": 400,
   "error": "Bad Request",
   "message": "Validation failed",
@@ -40,30 +80,41 @@ Lỗi do `GlobalExceptionHandler` xử lý dùng các trường dưới đây; `
 }
 ```
 
-Baseline hiện tại **không trả trường `success` hoặc `errorCode`** trong body. Nếu frontend cần mã lỗi nghiệp vụ ổn định, đó là thay đổi hợp đồng API cho pha sau.
+| Status | Khi nào |
+| --- | --- |
+| `400` | Validation, body thiếu/sai JSON, tham số sai kiểu, thiếu/sai `Idempotency-Key`, thiếu tiền, ví/ngân hàng không hoạt động, chuyển khác loại tiền, chuyển vào chính ví mình, `limit`/`cursor` không hợp lệ, loại tiền không hỗ trợ |
+| `401` | Thiếu/sai JWT, sai thông tin đăng nhập |
+| `404` | Ví, ví đích hoặc liên kết ngân hàng không tồn tại hoặc không thuộc người gọi; URL không tồn tại |
+| `405` | Sai HTTP method |
+| `409` | Username/email trùng, đã có ví cùng loại tiền, vi phạm ràng buộc dữ liệu, request cùng key đang xử lý, tranh chấp khóa (có `Retry-After`) |
+| `422` | `Idempotency-Key` đã dùng cho một request khác |
+| `500` | Lỗi không lường trước; `message` luôn là `Internal server error`, chi tiết chỉ ghi ở log server |
+
+Body lỗi **không có trường `success` hoặc `errorCode`**; client phân loại bằng HTTP status.
 
 ## 2. Danh mục endpoint
 
-| Method | Endpoint | Xác thực | Thành công | Lỗi được khai báo trong OpenAPI |
+| Method | Endpoint | Xác thực | Thành công | Lỗi chính |
 | --- | --- | --- | --- | --- |
 | `POST` | `/api/v1/auth/register` | Không | `201` | `400`, `409` |
 | `POST` | `/api/v1/auth/login` | Không | `200` | `400`, `401` |
+| `GET` | `/api/v1/wallets` | JWT | `200` | `401` |
+| `POST` | `/api/v1/wallets` | JWT | `201` | `400`, `401`, `409` |
+| `GET` | `/api/v1/wallets/{id}` | JWT | `200` | `400`, `401`, `404` |
 | `GET` | `/api/v1/wallets/me` | JWT | `200` | `401`, `404` |
-| `POST` | `/api/v1/linked-banks` | JWT | `201` | `400`, `401`, `404` |
-| `GET` | `/api/v1/linked-banks` | JWT | `200` | `401`, `404` |
-| `DELETE` | `/api/v1/linked-banks/{id}` | JWT | `200` | `401`, `404` |
-| `POST` | `/api/v1/transactions/topup` | JWT | `200` | `400`, `401`, `404` |
-| `POST` | `/api/v1/transactions/withdraw` | JWT | `200` | `400`, `401`, `404` |
-| `POST` | `/api/v1/transactions/transfer` | JWT | `200` | `400`, `401`, `404` |
-| `GET` | `/api/v1/transactions` | JWT | `200` | `401`, `404` |
+| `POST` | `/api/v1/linked-banks?walletId=` | JWT | `201` | `400`, `401`, `404` |
+| `GET` | `/api/v1/linked-banks?walletId=` | JWT | `200` | `400`, `401`, `404` |
+| `DELETE` | `/api/v1/linked-banks/{id}?walletId=` | JWT | `200` | `400`, `401`, `404` |
+| `POST` | `/api/v1/transactions/topup?walletId=` | JWT + `Idempotency-Key` | `200` | `400`, `401`, `404`, `409`, `422` |
+| `POST` | `/api/v1/transactions/withdraw?walletId=` | JWT + `Idempotency-Key` | `200` | `400`, `401`, `404`, `409`, `422` |
+| `POST` | `/api/v1/transactions/transfer?walletId=` | JWT + `Idempotency-Key` | `200` | `400`, `401`, `404`, `409`, `422` |
+| `GET` | `/api/v1/transactions?walletId=&limit=&cursor=` | JWT | `200` | `400`, `401`, `404` |
 
-OpenAPI cũng khai báo `500` cho các endpoint trên. Khi xảy ra xung đột cập nhật ví, `GlobalExceptionHandler` có thể trả `409 Conflict`; **OpenAPI JSON hiện chưa khai báo `409` cho các endpoint giao dịch**. Đây là điểm cần bổ sung vào đặc tả máy đọc được khi nhóm cập nhật OpenAPI.
-
-## 3. Xác thực và ví
+## 3. Xác thực
 
 ### `POST /api/v1/auth/register`
 
-Tạo người dùng với vai trò `ROLE_USER` và một ví số dư ban đầu bằng 0. Body gồm bốn trường bắt buộc:
+Tạo người dùng với vai trò `ROLE_USER` và **một ví VND mặc định** số dư 0. Body gồm bốn trường bắt buộc:
 
 | Trường | Ràng buộc trong request DTO |
 | --- | --- |
@@ -81,15 +132,15 @@ Tạo người dùng với vai trò `ROLE_USER` và một ví số dư ban đầ
 }
 ```
 
-Trả `201 Created` với `data` là `UserResponse`: `id`, `username`, `fullName`, `email`, `role`, `createdAt`. Phản hồi đăng ký **không chứa đối tượng wallet**; muốn xem ví, client đăng nhập rồi gọi `GET /wallets/me`. Dữ liệu không hợp lệ trả `400`; username hoặc email trùng trả `409`.
+Trả `201 Created` với `data` là `UserResponse`: `id`, `username`, `fullName`, `email`, `role`, `createdAt`. Phản hồi **không chứa ví**; client đăng nhập rồi gọi `GET /wallets`. Dữ liệu không hợp lệ trả `400`; username hoặc email trùng trả `409`.
 
 ### `POST /api/v1/auth/login`
 
-Body gồm `username` và `password`, đều là chuỗi không rỗng. Đăng nhập thành công trả `200 OK` với `data` là `AuthResponse`:
+Body gồm `username` và `password`, đều là chuỗi không rỗng. Thành công trả `200 OK`:
 
 ```json
 {
-  "timestamp": "2026-10-28T10:00:00",
+  "timestamp": "2026-12-14T10:00:00",
   "status": 200,
   "message": "Login successful",
   "data": {
@@ -100,17 +151,37 @@ Body gồm `username` và `password`, đều là chuỗi không rỗng. Đăng n
 }
 ```
 
-`expiresIn` tính bằng **mili giây**. Phản hồi không nhúng thông tin user. Dữ liệu thiếu/sai định dạng trả `400`; thông tin đăng nhập sai trả `401`.
+`expiresIn` tính bằng **mili giây**. Dữ liệu thiếu/sai định dạng trả `400`; thông tin đăng nhập sai trả `401`.
+
+## 4. Ví
+
+`WalletResponse` gồm `id`, `userId`, `walletNumber`, `balance`, `currency` (`VND`/`USD`), `isDefault`, `status` (`ACTIVE`/`FROZEN`/`CLOSED`), `createdAt`, `updatedAt`.
+
+### `GET /api/v1/wallets`
+
+Trả mảng `WalletResponse` của người gọi, ví mặc định đứng đầu.
+
+### `POST /api/v1/wallets`
+
+```json
+{ "currency": "USD" }
+```
+
+Tạo ví mới số dư 0, trả `201`. Loại tiền ngoài `VND`/`USD` trả `400`; người dùng đã có ví loại tiền đó trả `409`. Ví USD không bao giờ là ví mặc định.
+
+### `GET /api/v1/wallets/{id}`
+
+Trả ví theo ID nếu thuộc người gọi; ví của người khác hoặc không tồn tại trả `404`.
 
 ### `GET /api/v1/wallets/me`
 
-Không có body hoặc query parameter. Trả `200 OK` với `data` là `WalletResponse` gồm `id`, `userId`, `walletNumber`, `balance`, `status`, `createdAt`, `updatedAt`. Ví không tồn tại trả `404`.
+Giữ lại để tương thích Pha 1: trả **ví mặc định** (VND).
 
-## 4. Tài khoản ngân hàng liên kết
+## 5. Tài khoản ngân hàng liên kết
+
+Mỗi liên kết thuộc về một ví; ba endpoint dưới đây thao tác trên ví chọn bằng `walletId` (mặc định là ví VND).
 
 ### `POST /api/v1/linked-banks`
-
-Body gồm các trường bắt buộc:
 
 | Trường | Ràng buộc trong request DTO |
 | --- | --- |
@@ -128,30 +199,32 @@ Body gồm các trường bắt buộc:
 }
 ```
 
-Trả `201 Created` với `data` là `LinkedBankResponse`: `id`, `walletId`, `bankCode`, `bankName`, `accountNumberMasked`, `holderName`, `status`, `linkedAt`, `unlinkedAt`. DTO hiện không bắt buộc tài khoản chỉ gồm chữ số hoặc tên chủ tài khoản viết hoa. Dữ liệu không hợp lệ trả `400`; không tìm thấy ví trả `404`.
+Trả `201 Created` với `data` là `LinkedBankResponse`: `id`, `walletId`, `bankCode`, `bankName`, `accountNumberMasked`, `holderName`, `status`, `linkedAt`, `unlinkedAt`. Số tài khoản chỉ được lưu ở dạng che (`******6789`).
 
 ### `GET /api/v1/linked-banks`
 
-Trả `200 OK` với `data` là **mảng `LinkedBankResponse`** của các liên kết đang `ACTIVE`; mảng có thể rỗng. Không có phân trang hoặc query parameter. Không tìm thấy ví trả `404`.
+Trả mảng `LinkedBankResponse` đang `ACTIVE` của ví; có thể rỗng.
 
 ### `DELETE /api/v1/linked-banks/{id}`
 
-`id` là ID kiểu số nguyên của liên kết ngân hàng. Endpoint hủy liên kết bằng cách đổi trạng thái sang `UNLINKED`. Trả `200 OK` với message `Bank account unlinked successfully`; **không trả đối tượng liên kết đã cập nhật** trong `data`. ID không tồn tại hoặc không thuộc ví của người dùng trả `404` theo xử lý hiện tại.
+Hủy liên kết bằng cách đổi trạng thái sang `UNLINKED` (không xóa vật lý). Trả `200 OK`, không có `data`. Liên kết không tồn tại, đã hủy, hoặc không thuộc ví trả `404`.
 
-## 5. Giao dịch
+## 6. Giao dịch
 
-Cả ba endpoint giao dịch đều dùng `description` tùy chọn (tối đa 255 ký tự) và `amount` bắt buộc, kiểu số nguyên, tối thiểu 1. `referenceCode` được **server tự sinh** khi tạo bản ghi giao dịch; client không gửi `referenceCode` và baseline hiện không cung cấp idempotency key do client quản lý.
+Ba endpoint `POST` dùng `amount` bắt buộc (số nguyên ≥ 1, theo đơn vị nhỏ nhất của loại tiền của ví) và `description` tùy chọn (tối đa 255 ký tự). `referenceCode` do **server sinh**; client chống gửi trùng bằng `Idempotency-Key` (mục 1).
 
-Phản hồi thành công của ba endpoint đều là `200 OK` với `data` là `TransactionResponse`:
+Thành công trả `200 OK` với `data` là `TransactionResponse`:
 
 | Trường trong `data` | Ý nghĩa |
 | --- | --- |
 | `id`, `referenceCode`, `type` | ID, mã tham chiếu server sinh, loại `TOPUP`/`WITHDRAW`/`TRANSFER` |
-| `sourceWalletId`, `targetWalletId` | ID ví nguồn/đích; phía không áp dụng có thể là `null` |
+| `sourceWalletId`, `targetWalletId` | ID ví nguồn/đích; phía không áp dụng là `null` |
 | `linkedBankAccountId` | ID liên kết ngân hàng; `null` khi chuyển tiền nội bộ |
 | `amount`, `description`, `createdAt` | Số tiền, mô tả và thời điểm tạo |
 
-Phản hồi này **không có `newBalance`, `sourceWalletNumber` hoặc `targetWalletNumber`**. Muốn lấy số dư mới, client gọi `GET /api/v1/wallets/me`.
+Phản hồi không có số dư mới; client gọi `GET /api/v1/wallets/{id}` nếu cần.
+
+**Đảm bảo khi chạy đồng thời:** số dư được trừ/cộng bằng một câu `UPDATE` có điều kiện, không đọc rồi ghi lại. Nhiều lệnh chi đồng thời trên cùng ví không bao giờ làm số dư âm: lệnh nào vượt số dư còn lại nhận `400 Insufficient balance`. Chuyển tiền cập nhật hai ví theo thứ tự ID để tránh deadlock; số dư hai ví và bản ghi sổ cái được commit cùng nhau hoặc không có gì thay đổi.
 
 ### `POST /api/v1/transactions/topup`
 
@@ -163,38 +236,53 @@ Phản hồi này **không có `newBalance`, `sourceWalletNumber` hoặc `target
 }
 ```
 
-`linkedBankAccountId` bắt buộc và phải thuộc ví người gọi. Endpoint cộng số dư và tạo bản ghi `TOPUP`. Ví hoặc liên kết ngân hàng không tồn tại trả `404`; dữ liệu không hợp lệ hoặc ví không hoạt động trả `400`.
+`linkedBankAccountId` phải thuộc ví được chọn và đang `ACTIVE`; liên kết đã hủy trả `400`, không tồn tại trả `404`. Ví không hoạt động trả `400`.
 
 ### `POST /api/v1/transactions/withdraw`
 
-```json
-{
-  "linkedBankAccountId": 1,
-  "amount": 50000,
-  "description": "Rut tien"
-}
-```
-
-`linkedBankAccountId` bắt buộc và phải thuộc ví người gọi. Endpoint kiểm tra số dư, trừ tiền và tạo bản ghi `WITHDRAW`. Thiếu tiền, ví không hoạt động hoặc dữ liệu không hợp lệ trả `400`; ví/liên kết không tồn tại trả `404`.
+Body giống topup. Thiếu tiền, ví không hoạt động, liên kết đã hủy hoặc dữ liệu không hợp lệ trả `400`; ví/liên kết không tồn tại trả `404`.
 
 ### `POST /api/v1/transactions/transfer`
 
 ```json
 {
-  "targetWalletNumber": "WAL9876543210",
+  "targetWalletNumber": "482019375610",
   "amount": 20000,
   "description": "Chuyen tien"
 }
 ```
 
-`targetWalletNumber` bắt buộc, không rỗng. Endpoint trừ ví gửi, cộng ví nhận và ghi bản ghi `TRANSFER` trong một transaction. Chuyển vào chính ví mình, thiếu tiền, ví không hoạt động hoặc dữ liệu không hợp lệ trả `400`; không tìm thấy ví trả `404`. Xung đột cập nhật đồng thời có thể trả `409` như đã nêu ở mục 2.
+`walletId` (nếu có) là **ví nguồn**. Ví đích xác định bằng `targetWalletNumber`. Hai ví phải cùng loại tiền; khác loại trả `400`. Chuyển vào chính ví mình, thiếu tiền hoặc ví không hoạt động trả `400`; không tìm thấy ví trả `404`.
 
 ### `GET /api/v1/transactions`
 
-Trả `200 OK` với `data` là **mảng `TransactionResponse`** của giao dịch có ví hiện tại ở phía nguồn hoặc đích, sắp xếp `createdAt` giảm dần. Endpoint hiện **không nhận `page`/`size`, không trả `content`/`totalPages` và không có trường `direction`**. Không tìm thấy ví trả `404`.
+Lịch sử giao dịch của ví (cả tiền vào và tiền ra), mới nhất trước, phân trang bằng cursor:
 
-## 6. Tài liệu API
+| Query | Ý nghĩa |
+| --- | --- |
+| `walletId` | Ví cần xem; mặc định ví VND |
+| `limit` | Số dòng mỗi trang, `1`–`100`, mặc định `20` |
+| `cursor` | `nextCursor` của trang trước; bỏ trống để lấy trang đầu |
 
-- Khi chạy backend theo cấu hình mặc định: `GET /v3/api-docs` và giao diện `/swagger-ui.html`.
-- Profile `dev` cấu hình đường dẫn JSON thành `/api-docs`.
+```json
+{
+  "timestamp": "2026-12-14T10:00:00",
+  "status": 200,
+  "message": "Success",
+  "data": {
+    "items": [ { "id": 103, "referenceCode": "…", "type": "TOPUP", "amount": 100000, "createdAt": "2026-12-14T09:58:12.345" } ],
+    "nextCursor": "MjAyNi0xMi0xNFQwOTo1ODoxMi4zNDV8MTAz",
+    "hasMore": true
+  }
+}
+```
+
+- `nextCursor` là chuỗi mờ (opaque); client không tự tạo hoặc sửa. Trang cuối có `hasMore: false` và không có `nextCursor`.
+- Thứ tự là `createdAt` giảm dần, cùng thời điểm thì `id` giảm dần, nên đi hết các trang không bỏ sót hay lặp dòng nào, kể cả khi có giao dịch mới chen vào giữa chừng (giao dịch mới chỉ xuất hiện ở trang đầu của lần đọc sau).
+- `limit` ngoài khoảng hoặc `cursor` sai định dạng trả `400`.
+
+## 7. Tài liệu API
+
+- Khi chạy backend: `GET /v3/api-docs` và giao diện `/swagger-ui.html`.
 - Bản OpenAPI JSON đã lưu trong repo: [`swaggerAPI/api-docs.json`](swaggerAPI/api-docs.json).
+- Bộ request mẫu chạy được bằng Postman/Newman: [`postman/`](postman/).
