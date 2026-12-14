@@ -1,5 +1,5 @@
 # TÀI LIỆU PHÂN TÍCH VÀ THIẾT KẾ CƠ SỞ DỮ LIỆU
-## HỆ THỐNG VÍ ĐIỆN TỬ (DIGITAL WALLET) - PHA 1
+## HỆ THỐNG VÍ ĐIỆN TỬ (DIGITAL WALLET) - PHA 2
 
 ---
 
@@ -45,6 +45,8 @@ erDiagram
     WALLETS ||--o{ TRANSACTIONS : "source of (1:N)"
     WALLETS ||--o{ TRANSACTIONS : "target of (1:N)"
     LINKED_BANK_ACCOUNTS ||--o{ TRANSACTIONS : "funds via (1:N)"
+    USERS ||--o{ IDEMPOTENCY_KEYS : "sends (1:N)"
+    TRANSACTIONS |o--o| IDEMPOTENCY_KEYS : "result of"
 
     USERS {
         BIGINT id PK "AUTO_INCREMENT"
@@ -92,6 +94,16 @@ erDiagram
         BIGINT amount "> 0"
         VARCHAR(255) description "NULLable"
         DATETIME(3) created_at "CURRENT_TIMESTAMP(3)"
+    }
+
+    IDEMPOTENCY_KEYS {
+        BIGINT id PK "AUTO_INCREMENT"
+        BIGINT user_id "NOT NULL"
+        VARCHAR(64) idem_key "UK (user_id, idem_key)"
+        CHAR(64) request_hash "SHA-256"
+        BIGINT transaction_id FK "NULLable"
+        DATETIME(3) created_at "CURRENT_TIMESTAMP(3)"
+        DATETIME(3) expires_at "NOT NULL"
     }
 ```
 
@@ -178,12 +190,32 @@ Bảng trung tâm của toàn bộ hệ thống tài chính. Mỗi dòng đại 
 | Tên cột | Kiểu dữ liệu | Nullable | Mặc định | Khóa / Ràng buộc | Ý nghĩa nghiệp vụ |
 | :--- | :--- | :---: | :--- | :--- | :--- |
 | `id` | `BIGINT` | NO | `AUTO_INCREMENT` | `PRIMARY KEY` | Khóa chính tự tăng của giao dịch. |
-| `reference_code` | `VARCHAR(36)` | NO | Không | `UNIQUE (uq_tx_reference)` | Mã tham chiếu nghiệp vụ duy nhất (UUID v4) đóng vai trò **Idempotency Key**. |
+| `reference_code` | `VARCHAR(36)` | NO | Không | `UNIQUE (uq_tx_reference)` | Mã tham chiếu nghiệp vụ duy nhất (UUID v4) do server sinh. Chống gửi trùng dùng bảng `idempotency_keys` (mục 3.5). |
 | `type` | `VARCHAR(20)` | NO | Không | `CHECK (type IN (...))` | Loại giao dịch: `TRANSFER`, `TOPUP`, `WITHDRAW`. |
-| `source_wallet_id` | `BIGINT` | YES | `NULL` | `FK -> wallets(id)` | Ví nguồn (người chuyển/rút tiền). |
-| `target_wallet_id` | `BIGINT` | YES | `NULL` | `FK -> wallets(id)` | Ví đích (người nhận/nạp tiền). |
+| `source_wallet_id` | `BIGINT` | YES | `NULL` | `FK -> wallets(id)`, `KEY idx_tx_source_created (source_wallet_id, created_at, id)` | Ví nguồn (người chuyển/rút tiền). |
+| `target_wallet_id` | `BIGINT` | YES | `NULL` | `FK -> wallets(id)`, `KEY idx_tx_target_created (target_wallet_id, created_at, id)` | Ví đích (người nhận/nạp tiền). |
 | `linked_bank_account_id` | `BIGINT` | YES | `NULL` | `FK -> linked_bank_accounts(id)` | Tài khoản ngân hàng nguồn/đích trong giao dịch nạp/rút. |
 | `amount` | `BIGINT` | NO | Không | `CHECK (amount > 0)` | Số tiền giao dịch (luôn là số nguyên dương $> 0$). |
 | `description` | `VARCHAR(255)` | YES | `NULL` | Không | Nội dung ghi chú lời nhắn giao dịch. |
 | `created_at` | `DATETIME(3)` | NO | `CURRENT_TIMESTAMP(3)` | `KEY` | Thời điểm phát sinh giao dịch. |
 
+#### Chỉ mục cho lịch sử phân trang (Pha 2)
+* Lịch sử ví được đọc theo `ORDER BY created_at DESC, id DESC` với cursor `(created_at, id)`. Hai index `(source_wallet_id, created_at, id)` và `(target_wallet_id, created_at, id)` (migration `digitalwallet_p3_history_index.sql`) cho phép MySQL quét ngược index và dừng sau `limit` dòng (`EXPLAIN`: `Backward index scan`, không `filesort`). Index Pha 1 `(…, created_at DESC)` ngầm chứa `id` tăng dần nên vẫn phải đọc toàn bộ lịch sử của ví rồi sắp xếp.
+* Truy vấn tách hai nhánh `UNION ALL` (ví ở phía nguồn / phía đích) thay cho điều kiện `OR`, để mỗi nhánh dùng index riêng.
+
+### 3.5. Bảng `idempotency_keys` (Chống thực thi trùng — Pha 2)
+Lưu mỗi `Idempotency-Key` mà client gửi kèm lệnh nạp/rút/chuyển, cùng kết quả của lần thực thi đầu để trả lại khi client gửi lại.
+
+| Tên cột | Kiểu dữ liệu | Nullable | Mặc định | Khóa / Ràng buộc | Ý nghĩa nghiệp vụ |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| `id` | `BIGINT` | NO | `AUTO_INCREMENT` | `PRIMARY KEY` | Khóa chính. |
+| `user_id` | `BIGINT` | NO | Không | `UNIQUE (uq_idem_user_key)` cùng `idem_key` | Người gửi; key có phạm vi theo người dùng. |
+| `idem_key` | `VARCHAR(64)` | NO | Không | `UNIQUE (uq_idem_user_key)` | Giá trị header `Idempotency-Key` (UUID do client sinh). |
+| `request_hash` | `CHAR(64)` | NO | Không | Không | SHA-256 của nội dung request đã chuẩn hóa (loại lệnh, ví đã chọn, ngân hàng/ví đích, số tiền, mô tả). Cùng key khác hash → `422`. |
+| `transaction_id` | `BIGINT` | YES | `NULL` | `FK -> transactions(id)` | Giao dịch đã tạo, dùng để trả lại kết quả cũ. |
+| `created_at` | `DATETIME(3)` | NO | `CURRENT_TIMESTAMP(3)` | Không | Thời điểm nhận request. |
+| `expires_at` | `DATETIME(3)` | NO | Không | `KEY idx_idem_expires` | `created_at + 24h`; job dọn dẹp chạy mỗi giờ xóa key đã hết hạn. |
+
+#### Cách dùng trong một giao dịch
+* `INSERT` key (flush ngay) → trừ/cộng số dư → ghi sổ cái → gắn `transaction_id` → `COMMIT`, **tất cả trong một transaction**. Nếu nghiệp vụ lỗi (thiếu tiền…), mọi thứ rollback, kể cả key, nên client được dùng lại key.
+* Request thứ hai cùng `(user_id, idem_key)` bị InnoDB chặn trên unique index đến khi request đầu commit, sau đó gặp lỗi trùng khóa; backend đọc lại key ở transaction mới và trả kết quả cũ (`Idempotent-Replayed: true`). Thời gian chờ khóa giới hạn 5 giây (`innodb_lock_wait_timeout`); quá hạn trả `409` kèm `Retry-After`.
