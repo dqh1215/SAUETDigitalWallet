@@ -17,7 +17,7 @@ Thay đổi so với Pha 1, tóm tắt:
 
 - Base path: `/api/v1`. Request có body dùng `Content-Type: application/json`.
 - `POST /auth/register` và `POST /auth/login` là public. Các API nghiệp vụ yêu cầu `Authorization: Bearer <access_token>`.
-- Số tiền là số nguyên theo **đơn vị nhỏ nhất của loại tiền**: đồng với VND, cent với USD. Phải lớn hơn 0. Không quy đổi tỷ giá.
+- Số tiền là số nguyên theo **đơn vị nhỏ nhất của loại tiền**: đồng với VND, cent với USD. Phải lớn hơn 0 và không quá 10¹² mỗi giao dịch. Không quy đổi tỷ giá.
 - Trường `timestamp` và các trường `createdAt`/`updatedAt`/`linkedAt`/`unlinkedAt` do backend dùng `LocalDateTime`. Giá trị JSON không kèm múi giờ; client không nên mặc định hậu tố `Z` là UTC.
 - Thông tin ngân hàng liên kết chỉ dùng để mô phỏng nạp/rút; chưa tích hợp ngân hàng thật.
 
@@ -211,7 +211,7 @@ Hủy liên kết bằng cách đổi trạng thái sang `UNLINKED` (không xóa
 
 ## 6. Giao dịch
 
-Ba endpoint `POST` dùng `amount` bắt buộc (số nguyên ≥ 1, theo đơn vị nhỏ nhất của loại tiền của ví) và `description` tùy chọn (tối đa 255 ký tự). `referenceCode` do **server sinh**; client chống gửi trùng bằng `Idempotency-Key` (mục 1).
+Ba endpoint `POST` dùng `amount` bắt buộc (số nguyên từ 1 đến 1 000 000 000 000, theo đơn vị nhỏ nhất của loại tiền của ví; vượt giới hạn trả `400`) và `description` tùy chọn (tối đa 255 ký tự). `referenceCode` do **server sinh**; client chống gửi trùng bằng `Idempotency-Key` (mục 1).
 
 Thành công trả `200 OK` với `data` là `TransactionResponse`:
 
