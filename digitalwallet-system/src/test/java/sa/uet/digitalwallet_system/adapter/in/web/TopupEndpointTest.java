@@ -118,20 +118,20 @@ class TopupEndpointTest {
     }
 
     @Test void missingWalletReturns404WithoutWrites() throws Exception {
-        when(getWalletUseCase.getWallet(99L)).thenThrow(new WalletNotFoundException());
+        when(getWalletUseCase.getWallet(99L, null)).thenThrow(new WalletNotFoundException());
         request(BODY, token()).andExpect(status().isNotFound());
         verifyNoInteractions(loadWalletPort, walletBalancePort, loadLinkedBankPort, saveTransactionPort);
     }
 
     @Test void inactiveWalletReturns400WithoutWrites() throws Exception {
-        when(getWalletUseCase.getWallet(99L)).thenReturn(wallet("INACTIVE"));
+        when(getWalletUseCase.getWallet(99L, null)).thenReturn(wallet("INACTIVE"));
         when(loadWalletPort.loadById(10L)).thenReturn(Optional.of(wallet("INACTIVE")));
         request(BODY, token()).andExpect(status().isBadRequest());
         verifyNoInteractions(walletBalancePort, loadLinkedBankPort, saveTransactionPort);
     }
 
     @Test void foreignBankReturns404WithoutWrites() throws Exception {
-        when(getWalletUseCase.getWallet(99L)).thenReturn(wallet("ACTIVE"));
+        when(getWalletUseCase.getWallet(99L, null)).thenReturn(wallet("ACTIVE"));
         when(loadWalletPort.loadById(10L)).thenReturn(Optional.of(wallet("ACTIVE")));
         when(loadLinkedBankPort.loadByIdAndWalletId(501L, 10L)).thenReturn(Optional.empty());
         request(BODY, token()).andExpect(status().isNotFound());
@@ -162,7 +162,7 @@ class TopupEndpointTest {
     }
 
     private void stub(String walletStatus, String bankStatus) {
-        when(getWalletUseCase.getWallet(99L)).thenReturn(wallet(walletStatus));
+        when(getWalletUseCase.getWallet(99L, null)).thenReturn(wallet(walletStatus));
         when(loadWalletPort.loadById(10L)).thenReturn(Optional.of(wallet(walletStatus)));
         when(loadLinkedBankPort.loadByIdAndWalletId(501L, 10L)).thenReturn(Optional.of(
                 LinkedBankAccount.builder().id(501L).walletId(10L).status(bankStatus).build()));

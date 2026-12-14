@@ -102,7 +102,7 @@ class GetTransactionsEndpointTest {
     }
 
     @Test void missingWalletReturns404WithoutQuery() throws Exception {
-        when(getWalletUseCase.getWallet(99L)).thenThrow(new WalletNotFoundException());
+        when(getWalletUseCase.getWallet(99L, null)).thenThrow(new WalletNotFoundException());
         request(token(99)).andExpect(status().isNotFound());
         verifyNoInteractions(repository, mapper);
     }
@@ -122,7 +122,7 @@ class GetTransactionsEndpointTest {
             .username("history-user-" + userId).role("ROLE_USER").build()); }
 
     private void stubWallet(long userId, long walletId) {
-        when(getWalletUseCase.getWallet(userId)).thenReturn(Wallet.builder().id(walletId)
+        when(getWalletUseCase.getWallet(userId, null)).thenReturn(Wallet.builder().id(walletId)
                 .userId(userId).walletNumber("WAL" + walletId).balance(0L).status("ACTIVE").build());
     }
 }

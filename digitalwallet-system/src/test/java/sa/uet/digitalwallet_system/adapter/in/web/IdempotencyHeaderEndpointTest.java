@@ -51,7 +51,7 @@ class IdempotencyHeaderEndpointTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        when(getWalletUseCase.getWallet(99L)).thenReturn(Wallet.builder().id(10L).userId(99L).build());
+        when(getWalletUseCase.getWallet(99L, null)).thenReturn(Wallet.builder().id(10L).userId(99L).build());
     }
 
     @Test
