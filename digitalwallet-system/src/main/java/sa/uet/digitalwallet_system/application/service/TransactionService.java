@@ -113,12 +113,6 @@ public class TransactionService implements TopupUseCase, WithdrawUseCase, Transf
 
     @Override
     @Transactional(readOnly = true)
-    public List<Transaction> getTransactions(Long walletId) {
-        return loadTransactionPort.loadByWalletId(walletId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public TransactionPage getTransactionPage(Long walletId, TransactionCursor after, int limit) {
         if (limit < 1 || limit > MAX_PAGE_SIZE) {
             throw new IllegalArgumentException("limit must be between 1 and " + MAX_PAGE_SIZE);

@@ -29,14 +29,6 @@ public class TransactionPersistenceAdapter implements SaveTransactionPort, LoadT
     }
 
     @Override
-    public List<Transaction> loadByWalletId(Long walletId) {
-        return transactionRepository.findByWalletId(walletId)
-                .stream()
-                .map(transactionEntityMapper::toDomain)
-                .collect(Collectors.toList());
-    }
-
-    @Override
     public List<Transaction> loadPageByWalletId(Long walletId, TransactionCursor after, int limit) {
         return transactionRepository.findPageByWalletId(walletId, after.createdAt(), after.id(), limit)
                 .stream()

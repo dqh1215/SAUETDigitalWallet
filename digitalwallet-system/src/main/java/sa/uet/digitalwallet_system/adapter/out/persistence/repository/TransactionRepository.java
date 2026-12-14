@@ -10,13 +10,6 @@ import java.util.List;
 
 public interface TransactionRepository extends JpaRepository<TransactionJpaEntity, Long> {
 
-    @Query("""
-            SELECT t FROM TransactionJpaEntity t
-            WHERE t.sourceWalletId = :walletId OR t.targetWalletId = :walletId
-            ORDER BY t.createdAt DESC
-            """)
-    List<TransactionJpaEntity> findByWalletId(@Param("walletId") Long walletId);
-
     /**
      * Keyset page of a wallet's history, newest first. Each UNION branch is served by its own
      * index (idx_tx_source_created / idx_tx_target_created) and stops after :limit rows,
