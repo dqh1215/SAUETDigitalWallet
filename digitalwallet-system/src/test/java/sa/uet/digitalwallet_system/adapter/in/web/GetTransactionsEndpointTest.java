@@ -56,7 +56,7 @@ class GetTransactionsEndpointTest {
         stubWallet(99, 10);
         TransactionJpaEntity first = new TransactionJpaEntity(); first.setId(101L);
         TransactionJpaEntity second = new TransactionJpaEntity(); second.setId(100L);
-        when(repository.findByWalletId(10L)).thenReturn(List.of(first, second));
+        when(repository.findPageByWalletId(eq(10L), any(), any(), anyInt())).thenReturn(List.of(first, second));
         when(mapper.toDomain(first)).thenReturn(Transaction.builder().id(101L).type("TOPUP")
                 .targetWalletId(10L).amount(250L).referenceCode("ref-101")
                 .createdAt(LocalDateTime.of(2026, 10, 28, 12, 0)).build());
@@ -66,29 +66,29 @@ class GetTransactionsEndpointTest {
 
         request(token(99)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(200))
-                .andExpect(jsonPath("$.data.length()").value(2))
-                .andExpect(jsonPath("$.data[0].id").value(101))
-                .andExpect(jsonPath("$.data[0].type").value("TOPUP"))
-                .andExpect(jsonPath("$.data[1].id").value(100))
-                .andExpect(jsonPath("$.data[1].type").value("TRANSFER"));
-        verify(repository).findByWalletId(10L);
+                .andExpect(jsonPath("$.data.items.length()").value(2))
+                .andExpect(jsonPath("$.data.items[0].id").value(101))
+                .andExpect(jsonPath("$.data.items[0].type").value("TOPUP"))
+                .andExpect(jsonPath("$.data.items[1].id").value(100))
+                .andExpect(jsonPath("$.data.items[1].type").value("TRANSFER"));
+        verify(repository).findPageByWalletId(eq(10L), any(), any(), anyInt());
         verify(repository, never()).save(any());
     }
 
     @Test void emptyHistoryReturnsEmptyArray() throws Exception {
         stubWallet(99, 10);
-        when(repository.findByWalletId(10L)).thenReturn(List.of());
+        when(repository.findPageByWalletId(eq(10L), any(), any(), anyInt())).thenReturn(List.of());
         request(token(99)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.data").isArray())
-                .andExpect(jsonPath("$.data.length()").value(0));
+                .andExpect(jsonPath("$.data.items").isArray())
+                .andExpect(jsonPath("$.data.items.length()").value(0));
     }
 
     @Test void secondUserQueriesOnlyOwnWallet() throws Exception {
         stubWallet(100, 20);
-        when(repository.findByWalletId(20L)).thenReturn(List.of());
+        when(repository.findPageByWalletId(eq(20L), any(), any(), anyInt())).thenReturn(List.of());
         request(token(100)).andExpect(status().isOk());
-        verify(repository).findByWalletId(20L);
-        verify(repository, never()).findByWalletId(10L);
+        verify(repository).findPageByWalletId(eq(20L), any(), any(), anyInt());
+        verify(repository, never()).findPageByWalletId(eq(10L), any(), any(), anyInt());
     }
 
     @Test void missingTokenReturns401WithoutQuery() throws Exception {
@@ -109,7 +109,7 @@ class GetTransactionsEndpointTest {
 
     @Test void repositoryFailureReturns500() throws Exception {
         stubWallet(99, 10);
-        when(repository.findByWalletId(10L)).thenThrow(new IllegalStateException("Storage unavailable"));
+        when(repository.findPageByWalletId(eq(10L), any(), any(), anyInt())).thenThrow(new IllegalStateException("Storage unavailable"));
         request(token(99)).andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.status").value(500));
     }
@@ -125,4 +125,5 @@ class GetTransactionsEndpointTest {
         when(getWalletUseCase.getWallet(userId, null)).thenReturn(Wallet.builder().id(walletId)
                 .userId(userId).walletNumber("WAL" + walletId).balance(0L).status("ACTIVE").build());
     }
+
 }
