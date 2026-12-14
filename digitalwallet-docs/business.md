@@ -116,14 +116,14 @@ Hệ thống ghi nhận mọi biến động vào sổ cái bất biến `transa
 | **BR-02** | **Không cho phép số dư âm** | Ràng buộc số dư ví `balance >= 0`. Mọi hành vi rút/chuyển vượt quá số dư sẽ bị chặn ngay tại tầng nghiệp vụ và bảo vệ bởi CSDL `chk_wallets_balance`. |
 | **BR-03** | **Sổ cái bất biến (Append-only Ledger)** | Bảng `transactions` là lịch sử đối soát bất biến. Không cung cấp API hay thao tác `UPDATE` / `DELETE` trên bảng giao dịch. |
 | **BR-04** | **Bảo toàn dữ liệu (Zero Cascade)** | Khóa ngoại giữa bảng không dùng `CASCADE DELETE`. Khi xóa liên kết ngân hàng, chỉ chuyển trạng thái `UNLINKED` (xóa mềm). |
-| **BR-05** | **Chống xung đột đồng thời** | Áp dụng khóa lạc quan (`@Version` trên `wallets`) kết hợp Transaction ACID của CSDL để ngăn chặn xung đột khi nhiều giao dịch cập nhật số dư cùng lúc (Race condition / Double-spending). |
-| **BR-06** | **Chống trùng lặp lệnh (Idempotency)** | Mỗi giao dịch được định danh bằng một mã tham chiếu duy nhất `reference_code` (UUID v4) ngăn chặn việc người dùng bấm gửi nhiều lần gây lặp giao dịch. |
+| **BR-05** | **Chống xung đột đồng thời** | Số dư chỉ được thay đổi bằng một câu `UPDATE` có điều kiện (`balance = balance - :amount WHERE balance >= :amount AND status = 'ACTIVE'`), không đọc rồi ghi lại. Hai lệnh chi đồng thời vượt số dư thì đúng một lệnh thành công, lệnh còn lại bị từ chối. Chuyển tiền cập nhật hai ví theo thứ tự ID để tránh deadlock; tranh chấp khóa được tự thử lại tối đa 3 lần. |
+| **BR-06** | **Chống trùng lặp lệnh (Idempotency)** | Lệnh nạp/rút/chuyển bắt buộc header `Idempotency-Key` (UUID do client sinh, phạm vi theo người dùng, giữ 24 giờ). Cùng key + cùng nội dung chỉ thực thi một lần; các lần gửi lại nhận đúng kết quả cũ. Cùng key khác nội dung bị từ chối (`422`). `reference_code` vẫn là mã tham chiếu do server sinh. |
 
 ---
 
-## 5. ĐẶC TẢ TẬP REST API (MAPPING PHA 1)
+## 5. ĐẶC TẢ TẬP REST API (PHA 2)
 
-Dưới đây là danh mục API đáp ứng đầy đủ các tiêu chuẩn phương thức (`POST`, `GET`, `DELETE`) và xác thực bảo mật của Pha 1:
+Danh mục API sau Pha 2. Hành vi chi tiết (`walletId`, `Idempotency-Key`, phân trang, mã lỗi) xem [apicontract](apicontract.md).
 
 | STT | Phương thức | Endpoint | Yêu cầu Auth | Mô tả chức năng |
 | :---: | :---: | :--- | :---: | :--- |
@@ -133,10 +133,10 @@ Dưới đây là danh mục API đáp ứng đầy đủ các tiêu chuẩn ph�
 | 4 | `POST` | `/api/v1/linked-banks` | **Bearer JWT** | Thêm liên kết cho ví chọn qua `walletId` hoặc ví mặc định |
 | 5 | `GET` | `/api/v1/linked-banks` | **Bearer JWT** | Liệt kê liên kết đang hoạt động theo ví |
 | 6 | `DELETE` | `/api/v1/linked-banks/{id}` | **Bearer JWT** | Hủy liên kết theo ID liên kết và ví |
-| 7 | `POST` | `/api/v1/transactions/topup` | **Bearer JWT** | Nạp tiền từ ngân hàng vào ví |
-| 8 | `POST` | `/api/v1/transactions/withdraw` | **Bearer JWT** | Rút tiền từ ví về ngân hàng liên kết |
-| 9 | `POST` | `/api/v1/transactions/transfer` | **Bearer JWT** | Chuyển tiền từ ví sang ví khác |
-| 10 | `GET` | `/api/v1/transactions` | **Bearer JWT** | Tra cứu lịch sử các giao dịch của ví |
+| 7 | `POST` | `/api/v1/transactions/topup` | **Bearer JWT** + `Idempotency-Key` | Nạp tiền từ ngân hàng vào ví |
+| 8 | `POST` | `/api/v1/transactions/withdraw` | **Bearer JWT** + `Idempotency-Key` | Rút tiền từ ví về ngân hàng liên kết |
+| 9 | `POST` | `/api/v1/transactions/transfer` | **Bearer JWT** + `Idempotency-Key` | Chuyển tiền sang ví khác cùng loại tiền |
+| 10 | `GET` | `/api/v1/transactions` | **Bearer JWT** | Lịch sử giao dịch của ví, phân trang bằng cursor |
 | 11 | `GET` | `/v3/api-docs`, `/swagger-ui.html` | Public | Tài liệu kỹ thuật API trực quan (OpenAPI/Swagger) |
 | 12 | `POST` | `/api/v1/wallets` | **Bearer JWT** | Tạo ví theo loại tiền tệ |
 | 13 | `GET` | `/api/v1/wallets` | **Bearer JWT** | Liệt kê các ví của người dùng |
