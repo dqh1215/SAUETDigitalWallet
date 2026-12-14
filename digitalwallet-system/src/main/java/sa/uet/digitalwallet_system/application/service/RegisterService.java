@@ -24,12 +24,16 @@ public class RegisterService implements RegisterUseCase {
     @Override
     public User register(RegisterCommand command) {
 
+        // Hash once, before any transaction: BCrypt is slow and must not hold a DB
+        // connection, nor be repeated when a wallet-number collision triggers a retry.
+        String passwordHash = passwordEncoderPort.encode(command.getPassword());
+
         return walletCreationRetry.execute(
-                "VND", () -> registerOnce(command)
+                "VND", () -> registerOnce(command, passwordHash)
         );
     }
 
-    private User registerOnce(RegisterCommand command) {
+    private User registerOnce(RegisterCommand command, String passwordHash) {
 
         if (saveUserPort.existsByUsername(command.getUsername())) {
             throw new DuplicateUserException("username");
@@ -43,9 +47,7 @@ public class RegisterService implements RegisterUseCase {
 
         User user = User.builder()
                 .username(command.getUsername())
-                .passwordHash(
-                        passwordEncoderPort.encode(command.getPassword())
-                )
+                .passwordHash(passwordHash)
                 .fullName(command.getFullName())
                 .email(command.getEmail())
                 .role("ROLE_USER")
