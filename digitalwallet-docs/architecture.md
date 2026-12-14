@@ -1,5 +1,5 @@
 # TÀI LIỆU KIẾN TRÚC HỆ THỐNG (SYSTEM ARCHITECTURE)
-## HỆ THỐNG VÍ ĐIỆN TỬ (DIGITAL WALLET) - PHA 1
+## HỆ THỐNG VÍ ĐIỆN TỬ (DIGITAL WALLET) - PHA 2
 
 ---
 
@@ -157,54 +157,44 @@ sa.uet.digitalwallet_system/
 
 ## 3. LUỒNG XỬ LÝ DỮ LIỆU ĐIỂN HÌNH (DATA FLOW)
 
-Dưới đây là sơ đồ tuần tự thể hiện sự phối hợp giữa các tầng qua giao dịch Chuyển tiền (`POST /api/v1/transactions/transfer`):
+Dưới đây là sơ đồ tuần tự của giao dịch Chuyển tiền (`POST /api/v1/transactions/transfer`) sau Pha 2. Các bean được tách riêng để `@Transactional` của Spring có hiệu lực (không tự gọi trong cùng bean), và mỗi lần thử lại chạy trong một transaction mới.
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor Client as HTTP Client
-    participant Sec as Security Filter (JWT)
     participant Ctrl as TransactionController
-    participant PortIn as TransferUseCase (Port In)
+    participant Facade as IdempotentTransactionFacade
+    participant Retry as RetryingExecutor
+    participant Exec as IdempotentTxExecutor (@Transactional)
     participant Svc as TransactionService
-    participant Domain as Wallet (Domain Model)
-    participant PortOut as Outbound Ports (SPI)
-    participant Persist as Persistence Adapter
-    participant DB as MySQL Database
+    participant Ports as Outbound Ports
+    participant DB as MySQL
 
-    Client->>Sec: POST /api/v1/transactions/transfer (Bearer JWT)
-    Sec->>Sec: Giải mã Token & Xác thực danh tính
-    Sec->>Ctrl: Chuyển tiếp Request hợp lệ
-    Ctrl->>Ctrl: Validate Request DTO cơ bản
-    Ctrl->>PortIn: transfer(TransferCommand)
-    PortIn->>Svc: execute(TransferCommand)
-    
-    activate Svc
-    Note over Svc: Bắt đầu @Transactional
-    Svc->>PortOut: loadWalletById(sourceId), loadByNumber(targetNo)
-    PortOut->>Persist: findById(), findByWalletNumber()
-    Persist->>DB: SELECT * FROM wallets ...
-    DB-->>Persist: WalletJpaEntities
-    Persist-->>PortOut: MapStruct chuyển thành Domain Model
-    PortOut-->>Svc: sourceWallet, targetWallet
-
-    Svc->>Domain: sourceWallet.debit(amount)
-    Note over Domain: Kiểm tra balance >= amount (BR-01, BR-02)
-    Svc->>Domain: targetWallet.credit(amount)
-
-    Svc->>PortOut: updateWallet(sourceWallet), updateWallet(targetWallet)
-    PortOut->>Persist: save(sourceJpa), save(targetJpa)
-    Persist->>DB: UPDATE wallets SET balance = ?, version = version + 1 ...
-
-    Svc->>PortOut: saveTransaction(new Transaction(...))
-    PortOut->>Persist: save(transactionJpa)
-    Persist->>DB: INSERT INTO transactions (reference_code, type, ...)
-    
-    Note over Svc: Commit Transaction thành công
-    Svc-->>Ctrl: TransactionResult
-    deactivate Svc
-
-    Ctrl-->>Client: 201 Created (JSON Response)
+    Client->>Ctrl: POST /transfer?walletId=.. + Bearer JWT + Idempotency-Key
+    Ctrl->>Ctrl: Kiểm tra key là UUID, chọn ví (getWallet(userId, walletId))
+    Ctrl->>Facade: transfer(userId, key, TransferCommand)
+    Facade->>Facade: requestHash = SHA-256(nội dung đã chuẩn hóa)
+    Facade->>Retry: run(...)  — tối đa 3 lần khi deadlock / chờ khóa quá hạn
+    Retry->>Exec: execute(userId, key, hash, action)
+    activate Exec
+    Note over Exec,DB: BEGIN
+    Exec->>Ports: IdempotencyPort.insert(...) + flush
+    Ports->>DB: INSERT idempotency_keys (trùng key → chờ request đầu commit)
+    Exec->>Svc: transfer(command)  — join transaction
+    Svc->>Ports: loadById(source), loadByWalletNumber(target)
+    Note over Svc: Kiểm tra khác ví, ACTIVE, cùng currency
+    Svc->>Ports: WalletBalancePort debit/credit theo thứ tự ID tăng dần
+    Ports->>DB: UPDATE wallets SET balance = balance - :amt WHERE id = :id AND status='ACTIVE' AND balance >= :amt
+    Note over Svc: 0 dòng cập nhật → đọc lại ví để phân loại lỗi → exception → ROLLBACK
+    Svc->>Ports: SaveTransactionPort.save(TRANSFER)
+    Exec->>Ports: attachTransaction(keyId, txId)
+    Note over Exec,DB: COMMIT key + số dư + sổ cái cùng lúc
+    deactivate Exec
+    Exec-->>Facade: Transaction
+    Note over Facade: Nếu INSERT key bị trùng: transaction mới đọc key →<br/>khác hash: 422 · đã có kết quả: replay · chưa có: 409
+    Facade-->>Ctrl: IdempotentResult(tx, replayed)
+    Ctrl-->>Client: 200 OK (+ Idempotent-Replayed: true khi replay)
 ```
 
 ---
@@ -233,15 +223,17 @@ Hệ thống tuân thủ nghiêm ngặt yêu cầu đề bài: **Xác thực qua
 
 ## 5. THIẾT KẾ DỮ LIỆU & NGUYÊN TẮC BẢO TOÀN TÀI CHÍNH
 
-Hệ thống kết nối trực tiếp với CSDL MySQL (được đặc tả chi tiết tại [dbanalysis.md](file:///Users/dllv/Documents/GitHub/SAUETDigitalWallet/digitalwallet-docs/dbanalysis.md)) và tuân thủ các nguyên tắc thiết kế kỹ thuật:
+Hệ thống kết nối trực tiếp với CSDL MySQL (được đặc tả chi tiết tại [dbanalysis.md](dbanalysis.md)) và tuân thủ các nguyên tắc thiết kế kỹ thuật:
 
 1. **Toàn vẹn giao dịch (ACID & @Transactional):**
    - Mọi thao tác biến động số dư (nạp, rút, chuyển) và ghi sổ cái đều được gói gọn trong một Database Transaction duy nhất. Bất kỳ lỗi logic nào phát sinh đều kích hoạt rollback tức thì.
-2. **Khóa lạc quan (Optimistic Locking):**
-   - Cột `version` (kiểu `BIGINT`) trên bảng `wallets` được JPA ánh xạ qua `@Version`, tự động phát hiện và ngăn chặn tình trạng ghi đè đồng thời (Lost Updates / Race Condition) khi có nhiều giao dịch xử lý cùng một lúc.
+2. **Cập nhật số dư nguyên tử (Pha 2):**
+   - Số dư không còn được đọc lên, sửa trong bộ nhớ rồi lưu lại. `WalletBalancePort` thực hiện một câu `UPDATE … SET balance = balance ± :amount … WHERE … balance >= :amount`; InnoDB khóa dòng trong lúc cập nhật nên hai lệnh chi đồng thời không thể cùng thành công khi tổng vượt số dư. Câu lệnh trả về 0 dòng nghĩa là lệnh bị từ chối.
+   - Chuyển tiền cập nhật hai ví theo thứ tự ID tăng dần để A→B và B→A chạy đồng thời không deadlock. Deadlock hoặc chờ khóa quá 5 giây (`innodb_lock_wait_timeout`) được `RetryingExecutor` thử lại tối đa 3 lần, có backoff ngẫu nhiên; vẫn lỗi thì trả `409` kèm `Retry-After`.
+   - Cột `version` vẫn được tăng ở mỗi lần cập nhật để theo dõi số lần thay đổi, nhưng không còn là cơ chế chống ghi đè chính.
 3. **Phòng thủ đa tầng (Defense in Depth):**
-   - Logic kiểm tra số dư được thực hiện tại **Domain Model** (`balance >= amount`).
-   - Tầng CSDL có ràng buộc cứng `CHECK (balance >= 0)`. Nếu ứng dụng xảy ra lỗi logic, Database Engine sẽ từ chối lệnh và tự động ngắt kết nối.
+   - Điều kiện `balance >= :amount` nằm ngay trong câu `UPDATE`.
+   - Tầng CSDL vẫn có ràng buộc cứng `CHECK (balance >= 0)`.
 4. **Sổ cái bất biến (Immutable Ledger):**
    - Bảng `transactions` chỉ hỗ trợ thao tác ghi thêm (`INSERT`), không cung cấp cơ chế cập nhật (`UPDATE`) hoặc xóa (`DELETE`).
 
@@ -284,3 +276,15 @@ Tại lệnh khởi chạy container (`ENTRYPOINT`), hệ thống được cấu
 | **Bảo mật & Middleware** | JWT Filter (`OncePerRequestFilter`) tập trung, bảo vệ các endpoint | **Đạt** |
 | **Đóng gói Docker** | Multi-stage Dockerfile (Temurin JDK 21 Alpine $\rightarrow$ JRE 21 Alpine) | **Đạt** |
 | **Tối ưu kiểm thử Kaggle CPU** | Kiến trúc phi trạng thái (Stateless), JVM container flags tối ưu tài nguyên | **Đạt** |
+
+## 8. CẤU PHẦN BỔ SUNG Ở PHA 2
+
+| Cấu phần | Tầng | Vai trò |
+| :--- | :--- | :--- |
+| `IdempotentTransactionUseCase` / `IdempotentTransactionFacade` | Application (port in / service) | Điểm vào của nạp/rút/chuyển; tính hash request, gọi retry và executor, xử lý key trùng. |
+| `RetryingExecutor` | Application | Thử lại khi tranh chấp khóa DB; không bao giờ thử lại lỗi nghiệp vụ. |
+| `IdempotentTxExecutor` | Application | Ranh giới transaction: key + số dư + sổ cái. |
+| `IdempotencyReplayReader` | Application | Đọc kết quả cũ cho request trùng key, ở transaction mới sau rollback. |
+| `WalletBalancePort` / `WalletBalanceAdapter` | Port out / Persistence | `UPDATE` số dư có điều kiện. |
+| `IdempotencyPort` / `IdempotencyPersistenceAdapter` | Port out / Persistence | Lưu, tìm, gắn kết quả và dọn key hết hạn. |
+| `TransactionCursor`, `TransactionPage`, `TransactionCursorCodec` | Domain / Port in / Web | Phân trang lịch sử bằng cursor mờ. |
