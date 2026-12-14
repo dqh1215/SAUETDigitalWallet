@@ -6,15 +6,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import sa.uet.digitalwallet_system.adapter.in.web.dto.request.LinkBankRequest;
 import sa.uet.digitalwallet_system.adapter.in.web.dto.response.ApiResponse;
 import sa.uet.digitalwallet_system.adapter.in.web.dto.response.ErrorResponse;
@@ -165,23 +162,5 @@ public class LinkedBankController {
                         null
                 )
         );
-    }
-
-    @ExceptionHandler({MethodArgumentTypeMismatchException.class,
-            HttpMessageNotReadableException.class})
-    public ResponseEntity<ErrorResponse> handleInvalidRequest(
-            Exception ex,
-            HttpServletRequest request) {
-
-        String message = ex instanceof MethodArgumentTypeMismatchException mismatch
-                ? "Invalid ID: " + mismatch.getName()
-                : "Request body is missing or malformed";
-        return ResponseEntity.badRequest()
-                .body(ErrorResponse.builder()
-                        .status(400)
-                        .error("Bad Request")
-                        .message(message)
-                        .path(request.getRequestURI())
-                        .build());
     }
 }

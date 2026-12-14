@@ -229,7 +229,7 @@ class GetLinkedBanksEndpointTest {
         mockMvc.perform(get(ENDPOINT).param("walletId", "invalid")
                         .header("Authorization", "Bearer " + tokenFor(USER_ID)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Invalid ID: walletId"));
+                .andExpect(jsonPath("$.message").value("Invalid value for parameter: walletId"));
 
         verifyNoInteractions(getWalletUseCase, repository, mapper);
     }
