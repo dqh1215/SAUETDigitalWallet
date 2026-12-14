@@ -56,7 +56,7 @@ class GetTransactionsEndpointTest {
         stubWallet(99, 10);
         TransactionJpaEntity first = new TransactionJpaEntity(); first.setId(101L);
         TransactionJpaEntity second = new TransactionJpaEntity(); second.setId(100L);
-        when(repository.findByWalletId(10L)).thenReturn(List.of(first, second));
+        when(repository.findPageByWalletId(eq(10L), any(), any(), anyInt())).thenReturn(List.of(first, second));
         when(mapper.toDomain(first)).thenReturn(Transaction.builder().id(101L).type("TOPUP")
                 .targetWalletId(10L).amount(250L).referenceCode("ref-101")
                 .createdAt(LocalDateTime.of(2026, 10, 28, 12, 0)).build());
@@ -66,29 +66,79 @@ class GetTransactionsEndpointTest {
 
         request(token(99)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(200))
-                .andExpect(jsonPath("$.data.length()").value(2))
-                .andExpect(jsonPath("$.data[0].id").value(101))
-                .andExpect(jsonPath("$.data[0].type").value("TOPUP"))
-                .andExpect(jsonPath("$.data[1].id").value(100))
-                .andExpect(jsonPath("$.data[1].type").value("TRANSFER"));
-        verify(repository).findByWalletId(10L);
+                .andExpect(jsonPath("$.data.items.length()").value(2))
+                .andExpect(jsonPath("$.data.items[0].id").value(101))
+                .andExpect(jsonPath("$.data.items[0].type").value("TOPUP"))
+                .andExpect(jsonPath("$.data.items[1].id").value(100))
+                .andExpect(jsonPath("$.data.items[1].type").value("TRANSFER"));
+        verify(repository).findPageByWalletId(eq(10L), any(), any(), anyInt());
         verify(repository, never()).save(any());
     }
 
     @Test void emptyHistoryReturnsEmptyArray() throws Exception {
         stubWallet(99, 10);
-        when(repository.findByWalletId(10L)).thenReturn(List.of());
+        when(repository.findPageByWalletId(eq(10L), any(), any(), anyInt())).thenReturn(List.of());
         request(token(99)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.data").isArray())
-                .andExpect(jsonPath("$.data.length()").value(0));
+                .andExpect(jsonPath("$.data.items").isArray())
+                .andExpect(jsonPath("$.data.items.length()").value(0));
     }
 
     @Test void secondUserQueriesOnlyOwnWallet() throws Exception {
         stubWallet(100, 20);
-        when(repository.findByWalletId(20L)).thenReturn(List.of());
+        when(repository.findPageByWalletId(eq(20L), any(), any(), anyInt())).thenReturn(List.of());
         request(token(100)).andExpect(status().isOk());
-        verify(repository).findByWalletId(20L);
-        verify(repository, never()).findByWalletId(10L);
+        verify(repository).findPageByWalletId(eq(20L), any(), any(), anyInt());
+        verify(repository, never()).findPageByWalletId(eq(10L), any(), any(), anyInt());
+    }
+
+    @Test void firstPageFetchesOneExtraRowAndReturnsCursorWhenMoreExist() throws Exception {
+        stubWallet(99, 10);
+        stubRows(10L, tx(103, 3), tx(102, 2), tx(101, 1));
+        mvc.perform(get(PATH + "?limit=2").header("Authorization", "Bearer " + token(99)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(2))
+                .andExpect(jsonPath("$.data.items[1].id").value(102))
+                .andExpect(jsonPath("$.data.hasMore").value(true))
+                .andExpect(jsonPath("$.data.nextCursor").isNotEmpty());
+        verify(repository).findPageByWalletId(eq(10L), eq(TransactionCursor.START.createdAt()),
+                eq(Long.MAX_VALUE), eq(3));
+    }
+
+    @Test void lastPageHasNoCursor() throws Exception {
+        stubWallet(99, 10);
+        stubRows(10L, tx(102, 2), tx(101, 1));
+        mvc.perform(get(PATH + "?limit=2").header("Authorization", "Bearer " + token(99)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(2))
+                .andExpect(jsonPath("$.data.hasMore").value(false))
+                .andExpect(jsonPath("$.data.nextCursor").doesNotExist());
+    }
+
+    @Test void cursorIsDecodedIntoKeysetPosition() throws Exception {
+        stubWallet(99, 10);
+        stubRows(10L);
+        LocalDateTime at = LocalDateTime.of(2026, 12, 14, 9, 30, 15, 123_000_000);
+        String cursor = sa.uet.digitalwallet_system.adapter.in.web.support.TransactionCursorCodec
+                .encode(new TransactionCursor(at, 102L));
+        mvc.perform(get(PATH + "?cursor=" + cursor).header("Authorization", "Bearer " + token(99)))
+                .andExpect(status().isOk());
+        verify(repository).findPageByWalletId(10L, at, 102L, 21);
+    }
+
+    @Test void invalidCursorReturns400WithoutQuery() throws Exception {
+        mvc.perform(get(PATH + "?cursor=not-a-cursor").header("Authorization", "Bearer " + token(99)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid cursor"));
+        verifyNoInteractions(getWalletUseCase, repository);
+    }
+
+    @Test void outOfRangeLimitReturns400WithoutQuery() throws Exception {
+        stubWallet(99, 10);
+        for (String limit : new String[]{"0", "101", "-5", "abc"}) {
+            mvc.perform(get(PATH + "?limit=" + limit).header("Authorization", "Bearer " + token(99)))
+                    .andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(repository);
     }
 
     @Test void missingTokenReturns401WithoutQuery() throws Exception {
@@ -109,7 +159,7 @@ class GetTransactionsEndpointTest {
 
     @Test void repositoryFailureReturns500() throws Exception {
         stubWallet(99, 10);
-        when(repository.findByWalletId(10L)).thenThrow(new IllegalStateException("Storage unavailable"));
+        when(repository.findPageByWalletId(eq(10L), any(), any(), anyInt())).thenThrow(new IllegalStateException("Storage unavailable"));
         request(token(99)).andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.status").value(500));
     }
@@ -124,5 +174,21 @@ class GetTransactionsEndpointTest {
     private void stubWallet(long userId, long walletId) {
         when(getWalletUseCase.getWallet(userId, null)).thenReturn(Wallet.builder().id(walletId)
                 .userId(userId).walletNumber("WAL" + walletId).balance(0L).status("ACTIVE").build());
+    }
+
+    private Transaction tx(long id, int minute) {
+        return Transaction.builder().id(id).type("TOPUP").targetWalletId(10L).amount(1L)
+                .referenceCode("ref-" + id).createdAt(LocalDateTime.of(2026, 12, 14, 9, minute)).build();
+    }
+
+    private void stubRows(long walletId, Transaction... rows) {
+        List<TransactionJpaEntity> entities = new java.util.ArrayList<>();
+        for (Transaction t : rows) {
+            TransactionJpaEntity e = new TransactionJpaEntity();
+            e.setId(t.getId());
+            entities.add(e);
+            when(mapper.toDomain(e)).thenReturn(t);
+        }
+        when(repository.findPageByWalletId(eq(walletId), any(), any(), anyInt())).thenReturn(entities);
     }
 }

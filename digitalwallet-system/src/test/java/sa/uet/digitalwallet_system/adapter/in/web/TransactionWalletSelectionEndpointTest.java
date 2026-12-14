@@ -111,11 +111,11 @@ class TransactionWalletSelectionEndpointTest {
 
     @Test
     void historyIsReadForSelectedWallet() throws Exception {
-        when(getTransactionsUseCase.getTransactions(20L)).thenReturn(List.of(tx));
+        when(getTransactionsUseCase.getTransactionPage(20L, null, 20)).thenReturn(new TransactionPage(List.of(tx), null));
         mvc.perform(get("/api/v1/transactions?walletId=20").header("Authorization", "Bearer " + token()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0].referenceCode").value("ref-7"));
-        verify(getTransactionsUseCase).getTransactions(20L);
+                .andExpect(jsonPath("$.data.items[0].referenceCode").value("ref-7"));
+        verify(getTransactionsUseCase).getTransactionPage(20L, null, 20);
     }
 
     @Test

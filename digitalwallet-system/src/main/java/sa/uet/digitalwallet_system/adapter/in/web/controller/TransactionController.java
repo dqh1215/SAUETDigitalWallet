@@ -17,13 +17,14 @@ import sa.uet.digitalwallet_system.adapter.in.web.dto.request.TransferRequest;
 import sa.uet.digitalwallet_system.adapter.in.web.dto.request.WithdrawRequest;
 import sa.uet.digitalwallet_system.adapter.in.web.dto.response.ApiResponse;
 import sa.uet.digitalwallet_system.adapter.in.web.dto.response.ErrorResponse;
+import sa.uet.digitalwallet_system.adapter.in.web.dto.response.TransactionPageResponse;
 import sa.uet.digitalwallet_system.adapter.in.web.dto.response.TransactionResponse;
+import sa.uet.digitalwallet_system.adapter.in.web.support.TransactionCursorCodec;
 import sa.uet.digitalwallet_system.application.port.in.*;
+import sa.uet.digitalwallet_system.domain.model.TransactionCursor;
 import sa.uet.digitalwallet_system.domain.model.Wallet;
 
-import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/v1/transactions")
@@ -139,24 +140,30 @@ public class TransactionController {
     }
 
     @GetMapping
-    @Operation(summary = "Get transaction history", description = "Retrieves all inbound and outbound transactions for the selected (or default) wallet")
+    @Operation(summary = "Get transaction history",
+            description = "Inbound and outbound transactions of the selected (or default) wallet, newest first. "
+                    + "Cursor-paginated: pass the previous page's nextCursor as cursor to get older entries.")
     @ApiResponses({
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Transaction history retrieved"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Transaction history page retrieved"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid limit or cursor",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Not authenticated",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Wallet not found",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    public ResponseEntity<ApiResponse<List<TransactionResponse>>> getTransactions(
+    public ResponseEntity<ApiResponse<TransactionPageResponse>> getTransactions(
             @AuthenticationPrincipal Long userId,
             @Parameter(description = "Wallet to use; defaults to the user's default wallet")
-            @RequestParam(name = "walletId", required = false) Long walletId) {
+            @RequestParam(name = "walletId", required = false) Long walletId,
+            @Parameter(description = "Page size, 1-100")
+            @RequestParam(name = "limit", defaultValue = "" + GetTransactionsUseCase.DEFAULT_PAGE_SIZE) int limit,
+            @Parameter(description = "nextCursor from the previous page; omit for the first page")
+            @RequestParam(name = "cursor", required = false) String cursor) {
+        TransactionCursor after = TransactionCursorCodec.decode(cursor);
         Wallet wallet = getWalletUseCase.getWallet(userId, walletId);
-        List<TransactionResponse> history = getTransactionsUseCase.getTransactions(wallet.getId())
-                .stream()
-                .map(TransactionResponse::fromDomain)
-                .collect(Collectors.toList());
-        return ResponseEntity.ok(ApiResponse.success(history));
+        TransactionPage page = getTransactionsUseCase.getTransactionPage(wallet.getId(), after, limit);
+        return ResponseEntity.ok(ApiResponse.success(TransactionPageResponse.fromDomain(page)));
     }
 
     private static String requireUuid(String key) {
