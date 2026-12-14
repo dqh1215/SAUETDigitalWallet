@@ -277,7 +277,7 @@ Lịch sử giao dịch của ví (cả tiền vào và tiền ra), mới nhất
 }
 ```
 
-- `nextCursor` là chuỗi mờ (opaque); client không tự tạo hoặc sửa. Trang cuối có `hasMore: false` và không có `nextCursor`.
+- `nextCursor` là chuỗi mờ (opaque); client không tự tạo hoặc sửa. Trang cuối có `hasMore: false` và `nextCursor: null`.
 - Thứ tự là `createdAt` giảm dần, cùng thời điểm thì `id` giảm dần, nên đi hết các trang không bỏ sót hay lặp dòng nào, kể cả khi có giao dịch mới chen vào giữa chừng (giao dịch mới chỉ xuất hiện ở trang đầu của lần đọc sau).
 - `limit` ngoài khoảng hoặc `cursor` sai định dạng trả `400`.
 
