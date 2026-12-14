@@ -12,6 +12,7 @@ import sa.uet.digitalwallet_system.domain.model.Wallet;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -84,6 +85,9 @@ public class TransactionService implements TopupUseCase, WithdrawUseCase, Transf
         }
         requireActive(source);
         requireActive(target);
+        if (!Objects.equals(source.getCurrency(), target.getCurrency())) {
+            throw new CurrencyMismatchException(source.getCurrency(), target.getCurrency());
+        }
 
         // Lock rows in ascending id order so A->B and B->A transfers cannot deadlock.
         long amount = command.getAmount();

@@ -9,6 +9,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import sa.uet.digitalwallet_system.application.port.in.TransferCommand;
 import sa.uet.digitalwallet_system.application.port.in.WithdrawCommand;
 import sa.uet.digitalwallet_system.application.port.out.*;
+import sa.uet.digitalwallet_system.domain.exception.CurrencyMismatchException;
 import sa.uet.digitalwallet_system.domain.exception.InsufficientBalanceException;
 import sa.uet.digitalwallet_system.domain.exception.WalletNotActiveException;
 import sa.uet.digitalwallet_system.domain.exception.WalletNotFoundException;
@@ -59,6 +60,27 @@ class TransactionServiceTest {
         InOrder order = inOrder(walletBalancePort);
         order.verify(walletBalancePort).debit(10L, 100L);
         order.verify(walletBalancePort).credit(20L, 100L);
+    }
+
+    @Test
+    void transferBetweenDifferentCurrenciesIsRejectedBeforeAnyBalanceChange() {
+        stubTransfer(wallet(10L, "ACTIVE").withCurrency("VND"), wallet(20L, "ACTIVE").withCurrency("USD"));
+
+        assertThrows(CurrencyMismatchException.class,
+                () -> service.transfer(new TransferCommand(10L, "WAL20", 100L, null)));
+        verifyNoInteractions(walletBalancePort, saveTransactionPort);
+    }
+
+    @Test
+    void transferBetweenSameCurrencyWalletsSucceeds() {
+        stubTransfer(wallet(10L, "ACTIVE").withCurrency("USD"), wallet(20L, "ACTIVE").withCurrency("USD"));
+        when(walletBalancePort.debit(10L, 100L)).thenReturn(true);
+        when(walletBalancePort.credit(20L, 100L)).thenReturn(true);
+        when(saveTransactionPort.save(any())).thenAnswer(c -> c.getArgument(0));
+
+        service.transfer(new TransferCommand(10L, "WAL20", 100L, null));
+
+        verify(saveTransactionPort).save(any());
     }
 
     @Test
