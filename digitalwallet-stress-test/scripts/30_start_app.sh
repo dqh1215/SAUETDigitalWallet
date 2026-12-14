@@ -27,6 +27,8 @@ export SPRING_DATASOURCE_USERNAME="$DB_USER"
 export SPRING_DATASOURCE_PASSWORD="$DB_PASS"
 export SPRING_JPA_HIBERNATE_DDL_AUTO=update
 export SERVER_PORT="$APP_PORT"
+# Backend không còn secret mặc định: sinh secret ngẫu nhiên cho mỗi lần chạy nếu chưa có.
+export APP_JWT_SECRET="${APP_JWT_SECRET:-$(head -c 32 /dev/urandom | od -An -tx1 | tr -d " \n")}"
 
 setsid nohup java -Xms1g -Xmx2g -jar "$JAR" < /dev/null > "$APP_LOG" 2>&1 &
 APP_PID=$!
