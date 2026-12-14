@@ -15,7 +15,11 @@ services:
       - "3307:3306"                       # host 3307 → tránh xung đột MySQL local
     volumes:
       - mysql-data:/var/lib/mysql
+      # Chạy theo thứ tự tên file, CHỈ khi volume mysql-data còn trống (lần đầu / sau `make clean`).
       - ./digitalwallet-database/digitalwallet_p1.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./digitalwallet-database/digitalwallet_multiwallet.sql:/docker-entrypoint-initdb.d/02-multiwallet.sql:ro
+      - ./digitalwallet-database/digitalwallet_p2_idempotency.sql:/docker-entrypoint-initdb.d/03-idempotency.sql:ro
+      - ./digitalwallet-database/digitalwallet_p3_history_index.sql:/docker-entrypoint-initdb.d/04-history-index.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
       interval: 10s
