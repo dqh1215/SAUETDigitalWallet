@@ -8,6 +8,7 @@ import sa.uet.digitalwallet_system.adapter.out.persistence.repository.Transactio
 import sa.uet.digitalwallet_system.application.port.out.LoadTransactionPort;
 import sa.uet.digitalwallet_system.application.port.out.SaveTransactionPort;
 import sa.uet.digitalwallet_system.domain.model.Transaction;
+import sa.uet.digitalwallet_system.domain.model.TransactionCursor;
 
 import java.util.List;
 import java.util.Optional;
@@ -30,6 +31,14 @@ public class TransactionPersistenceAdapter implements SaveTransactionPort, LoadT
     @Override
     public List<Transaction> loadByWalletId(Long walletId) {
         return transactionRepository.findByWalletId(walletId)
+                .stream()
+                .map(transactionEntityMapper::toDomain)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<Transaction> loadPageByWalletId(Long walletId, TransactionCursor after, int limit) {
+        return transactionRepository.findPageByWalletId(walletId, after.createdAt(), after.id(), limit)
                 .stream()
                 .map(transactionEntityMapper::toDomain)
                 .collect(Collectors.toList());
