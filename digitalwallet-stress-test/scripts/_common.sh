@@ -3,7 +3,7 @@
 # Tất cả biến có thể override qua env trước khi gọi script.
 
 # ── SUT ──────────────────────────────────────────────────────────────────────
-: "${SUT_REPO:=https://github.com/vllddlvh/SAUETDigitalWallet.git}"
+: "${SUT_REPO:=https://github.com/dqh1215/SAUETDigitalWallet.git}"
 : "${SUT_DIR:=/tmp/SAUETDigitalWallet}"
 : "${SUT_DIR_FILE:=/tmp/sut_dir}"
 
