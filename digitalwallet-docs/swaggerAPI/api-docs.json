@@ -47,11 +47,21 @@
                 "operationId": "listWallets",
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "Wallets retrieved, default wallet first",
                         "content": {
                             "*/*": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiResponseListWalletResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not authenticated",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
                                 }
                             }
                         }
@@ -101,21 +111,31 @@
                         }
                     },
                     "400": {
-                        "description": "Unsupported currency",
+                        "description": "Missing or unsupported currency",
                         "content": {
                             "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseWalletResponse"
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not authenticated",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
                                 }
                             }
                         }
                     },
                     "409": {
-                        "description": "Currency already exists",
+                        "description": "Wallet in this currency already exists",
                         "content": {
                             "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseWalletResponse"
+                                    "$ref": "#/components/schemas/ErrorResponse"
                                 }
                             }
                         }
@@ -788,11 +808,41 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "Wallet retrieved",
                         "content": {
                             "*/*": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiResponseWalletResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Wallet ID is not a number",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Not authenticated",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Wallet not found or not owned by the current user",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
                                 }
                             }
                         }
@@ -1062,6 +1112,34 @@
                     "currency"
                 ]
             },
+            "ErrorResponse": {
+                "type": "object",
+                "properties": {
+                    "timestamp": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "status": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "error": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "path": {
+                        "type": "string"
+                    },
+                    "errors": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
             "ApiResponseWalletResponse": {
                 "type": "object",
                 "properties": {
@@ -1128,6 +1206,7 @@
                     "amount": {
                         "type": "integer",
                         "format": "int64",
+                        "maximum": 1000000000000,
                         "minimum": 1
                     },
                     "description": {
@@ -1140,34 +1219,6 @@
                     "amount",
                     "linkedBankAccountId"
                 ]
-            },
-            "ErrorResponse": {
-                "type": "object",
-                "properties": {
-                    "timestamp": {
-                        "type": "string",
-                        "format": "date-time"
-                    },
-                    "status": {
-                        "type": "integer",
-                        "format": "int32"
-                    },
-                    "error": {
-                        "type": "string"
-                    },
-                    "message": {
-                        "type": "string"
-                    },
-                    "path": {
-                        "type": "string"
-                    },
-                    "errors": {
-                        "type": "object",
-                        "additionalProperties": {
-                            "type": "string"
-                        }
-                    }
-                }
             },
             "ApiResponseTransactionResponse": {
                 "type": "object",
@@ -1236,6 +1287,7 @@
                     "amount": {
                         "type": "integer",
                         "format": "int64",
+                        "maximum": 1000000000000,
                         "minimum": 1
                     },
                     "description": {
@@ -1259,6 +1311,7 @@
                     "amount": {
                         "type": "integer",
                         "format": "int64",
+                        "maximum": 1000000000000,
                         "minimum": 1
                     },
                     "description": {
