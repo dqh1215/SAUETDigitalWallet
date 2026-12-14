@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -30,6 +31,10 @@ public class AuthController {
 
     private final RegisterUseCase registerUseCase;
     private final LoginUseCase loginUseCase;
+
+    /** Same setting the token is signed with, so expiresIn always matches the real expiry. */
+    @Value("${app.jwt.expiration-ms}")
+    private long jwtExpirationMs;
 
     @PostMapping("/register")
     @Operation(summary = "Register a new user account", description = "Registers user and automatically provisions a wallet")
@@ -67,7 +72,7 @@ public class AuthController {
         AuthResponse authResponse = AuthResponse.builder()
                 .accessToken(token)
                 .tokenType("Bearer")
-                .expiresIn(86400000L)
+                .expiresIn(jwtExpirationMs)
                 .build();
         return ResponseEntity.ok(ApiResponse.success("Login successful", authResponse));
     }
