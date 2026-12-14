@@ -52,4 +52,6 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// Test-only signing key; real runs must provide APP_JWT_SECRET.
+	systemProperty 'app.jwt.secret', 'test-only-jwt-signing-key-not-for-production'
 }
