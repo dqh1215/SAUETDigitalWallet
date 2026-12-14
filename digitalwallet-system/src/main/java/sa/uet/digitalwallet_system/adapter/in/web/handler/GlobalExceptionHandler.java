@@ -62,6 +62,11 @@ public class GlobalExceptionHandler {
         return buildErrorResponse(HttpStatus.CONFLICT, "Request conflicts with existing data", request.getRequestURI(), null);
     }
 
+    @ExceptionHandler(DuplicateWalletCurrencyException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateWalletCurrency(DuplicateWalletCurrencyException ex, HttpServletRequest request) {
+        return buildErrorResponse(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI(), null);
+    }
+
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<ErrorResponse> handleInvalidCredentials(InvalidCredentialsException ex, HttpServletRequest request) {
         return buildErrorResponse(HttpStatus.UNAUTHORIZED, ex.getMessage(), request.getRequestURI(), null);

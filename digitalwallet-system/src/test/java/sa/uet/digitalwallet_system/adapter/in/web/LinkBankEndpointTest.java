@@ -300,7 +300,7 @@ class LinkBankEndpointTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(validRequest())))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Invalid ID: walletId"));
+                .andExpect(jsonPath("$.message").value("Invalid value for parameter: walletId"));
 
         verifyNoInteractions(getWalletUseCase, saveLinkedBankPort, loadLinkedBankPort);
     }
