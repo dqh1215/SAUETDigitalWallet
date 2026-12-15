@@ -22,4 +22,10 @@ public interface IdempotencyRepository extends JpaRepository<IdempotencyJpaEntit
     @Query("DELETE FROM IdempotencyJpaEntity i " +
            "WHERE i.transactionId IS NOT NULL AND i.expiresAt < :now")
     int deleteExpired(@Param("now") LocalDateTime now);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "DELETE FROM idempotency_keys " +
+                   "WHERE transaction_id IS NOT NULL AND expires_at < :now " +
+                   "ORDER BY expires_at LIMIT :limit", nativeQuery = true)
+    int deleteExpiredBatch(@Param("now") LocalDateTime now, @Param("limit") int limit);
 }
