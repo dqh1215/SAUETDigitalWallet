@@ -8,6 +8,7 @@ import sa.uet.digitalwallet_system.domain.model.Transaction;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.function.Supplier;
 
 /**
@@ -66,7 +67,7 @@ public class IdempotentTransactionFacade implements IdempotentTransactionUseCase
     private IdempotentResult execute(Long userId, String key, String hash, Supplier<Transaction> action) {
         try {
             Transaction tx = retryingExecutor.run(() ->
-                    txExecutor.execute(userId, key, hash, LocalDateTime.now().plus(ttl), action));
+                    txExecutor.execute(userId, key, hash, LocalDateTime.now(ZoneOffset.UTC).plus(ttl), action));
             return IdempotentResult.fresh(tx);
         } catch (DuplicateIdempotencyKeyException duplicate) {
             return IdempotentResult.replayed(replayReader.replay(userId, key, hash));

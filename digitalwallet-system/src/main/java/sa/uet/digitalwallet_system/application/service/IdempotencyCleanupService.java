@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import sa.uet.digitalwallet_system.application.port.out.IdempotencyPort;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 @Slf4j
 @Service
@@ -20,7 +21,7 @@ public class IdempotencyCleanupService {
     @Scheduled(fixedDelayString = "${app.idempotency.cleanup-interval-ms:3600000}")
     @Transactional
     public void cleanup() {
-        int deleted = idempotencyPort.deleteExpired(LocalDateTime.now());
+        int deleted = idempotencyPort.deleteExpired(LocalDateTime.now(ZoneOffset.UTC));
         if (deleted > 0) {
             log.info("Deleted {} expired idempotency keys", deleted);
         }

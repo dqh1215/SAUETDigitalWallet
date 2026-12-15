@@ -12,6 +12,7 @@ import sa.uet.digitalwallet_system.domain.model.TransactionCursor;
 import sa.uet.digitalwallet_system.domain.model.Wallet;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -48,7 +49,7 @@ public class TransactionService implements TopupUseCase, WithdrawUseCase, Transf
                 .linkedBankAccountId(command.getLinkedBankAccountId())
                 .amount(command.getAmount())
                 .description(command.getDescription())
-                .createdAt(LocalDateTime.now())
+                .createdAt(LocalDateTime.now(ZoneOffset.UTC))
                 .build());
     }
 
@@ -69,7 +70,7 @@ public class TransactionService implements TopupUseCase, WithdrawUseCase, Transf
                 .linkedBankAccountId(command.getLinkedBankAccountId())
                 .amount(command.getAmount())
                 .description(command.getDescription())
-                .createdAt(LocalDateTime.now())
+                .createdAt(LocalDateTime.now(ZoneOffset.UTC))
                 .build());
     }
 
@@ -107,7 +108,7 @@ public class TransactionService implements TopupUseCase, WithdrawUseCase, Transf
                 .targetWalletId(target.getId())
                 .amount(amount)
                 .description(command.getDescription())
-                .createdAt(LocalDateTime.now())
+                .createdAt(LocalDateTime.now(ZoneOffset.UTC))
                 .build());
     }
 

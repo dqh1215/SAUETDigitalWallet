@@ -9,6 +9,7 @@ import sa.uet.digitalwallet_system.domain.exception.LinkedBankNotFoundException;
 import sa.uet.digitalwallet_system.domain.model.LinkedBankAccount;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 @Service
@@ -21,7 +22,7 @@ public class LinkedBankService implements LinkBankUseCase, GetLinkedBanksUseCase
     @Override
     @Transactional
     public LinkedBankAccount link(LinkBankCommand command) {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         LinkedBankAccount account = LinkedBankAccount.builder()
                 .walletId(command.getWalletId())
                 .bankCode(command.getBankCode())
@@ -61,7 +62,7 @@ public class LinkedBankService implements LinkBankUseCase, GetLinkedBanksUseCase
                 .holderName(existing.getHolderName())
                 .status("UNLINKED")
                 .linkedAt(existing.getLinkedAt())
-                .unlinkedAt(LocalDateTime.now())
+                .unlinkedAt(LocalDateTime.now(ZoneOffset.UTC))
                 .build();
 
         saveLinkedBankPort.save(unlinked);
