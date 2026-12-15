@@ -2,18 +2,15 @@ package sa.uet.digitalwallet_system.application.service;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import sa.uet.digitalwallet_system.application.port.in.CreateWalletCommand;
 import sa.uet.digitalwallet_system.application.port.out.LoadWalletPort;
 import sa.uet.digitalwallet_system.application.port.out.SaveWalletPort;
 import sa.uet.digitalwallet_system.domain.exception.DuplicateWalletCurrencyException;
+import sa.uet.digitalwallet_system.domain.exception.WalletNumberCollisionException;
 import sa.uet.digitalwallet_system.domain.model.Wallet;
 
-import java.sql.SQLException;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -42,7 +39,7 @@ class WalletCreationRetryTest {
                 .id(4L).currency("VND").isDefault(true).build()));
         when(generator.generate()).thenReturn("100000000001", "100000000002");
         when(saveWallet.save(argThat(wallet -> wallet.getWalletNumber().equals("100000000001"))))
-                .thenThrow(duplicateKey("wallets.uq_wallets_number"));
+                .thenThrow(new WalletNumberCollisionException("100000000001", null));
         doAnswer(invocation -> invocation.<Wallet>getArgument(0).withId(5L))
                 .when(saveWallet).save(argThat(wallet -> wallet.getWalletNumber().equals("100000000002")));
 
@@ -62,19 +59,18 @@ class WalletCreationRetryTest {
 
     @Test
     void stopsAfterThreeWalletNumberCollisions() {
-        DataIntegrityViolationException failure = duplicateKey("uq_wallets_number");
+        WalletNumberCollisionException failure = new WalletNumberCollisionException("100000000001", null);
 
-        assertSame(failure, assertThrows(DataIntegrityViolationException.class,
+        assertSame(failure, assertThrows(WalletNumberCollisionException.class,
                 () -> retry.execute("USD", failingOperation(failure))));
         verify(manager, times(3)).rollback(any());
         verify(manager, never()).commit(any());
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"wallets.uq_wallets_user_currency", "wallets.uq_wallets_one_default"})
-    void translatesCurrencyConstraintViolationWithoutRetry(String key) {
+    @Test
+    void propagatesDuplicateCurrencyWithoutRetry() {
         var exception = assertThrows(DuplicateWalletCurrencyException.class,
-                () -> retry.execute("VND", failingOperation(duplicateKey(key))));
+                () -> retry.execute("VND", failingOperation(new DuplicateWalletCurrencyException("VND"))));
 
         assertEquals("Wallet already exists for currency: VND", exception.getMessage());
         verify(manager).rollback(any());
@@ -82,30 +78,13 @@ class WalletCreationRetryTest {
     }
 
     @Test
-    void propagatesUnrelatedConstraintViolationWithoutRetry() {
-        DataIntegrityViolationException failure = duplicateKey("users.uq_users_email");
+    void propagatesUnrelatedExceptionWithoutRetry() {
+        IllegalStateException failure = new IllegalStateException("unexpected");
 
-        assertSame(failure, assertThrows(DataIntegrityViolationException.class,
+        assertSame(failure, assertThrows(IllegalStateException.class,
                 () -> retry.execute("VND", failingOperation(failure))));
         verify(manager).rollback(any());
         verify(manager, never()).commit(any());
-    }
-
-    @Test
-    void doesNotRetryWhenSqlErrorIsNotADuplicateKey() {
-        var failure = new DataIntegrityViolationException("Insert failed",
-                new SQLException("Insert failed for key 'wallets.uq_wallets_number'", "23000", 1452));
-
-        assertSame(failure, assertThrows(DataIntegrityViolationException.class,
-                () -> retry.execute("USD", failingOperation(failure))));
-        verify(manager).getTransaction(any());
-        verify(manager).rollback(any());
-        verify(manager, never()).commit(any());
-    }
-
-    private static DataIntegrityViolationException duplicateKey(String key) {
-        return new DataIntegrityViolationException("Insert failed",
-                new SQLException("Duplicate entry 'fixture' for key '" + key + "'", "23000", 1062));
     }
 
     private static Supplier<Wallet> failingOperation(RuntimeException failure) {
