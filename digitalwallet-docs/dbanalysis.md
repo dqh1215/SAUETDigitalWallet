@@ -67,7 +67,7 @@ erDiagram
         TINYINT is_default "1 for VND, 0 for USD"
         BIGINT default_marker UK "generated"
         VARCHAR(20) status "ACTIVE, FROZEN, CLOSED"
-        BIGINT version "Optimistic locking (@Version)"
+        BIGINT version "bumped by atomic UPDATE"
         DATETIME(3) created_at "CURRENT_TIMESTAMP(3)"
         DATETIME(3) updated_at "ON UPDATE CURRENT_TIMESTAMP(3)"
     }
@@ -86,7 +86,7 @@ erDiagram
 
     TRANSACTIONS {
         BIGINT id PK "AUTO_INCREMENT"
-        VARCHAR(36) reference_code UK "UUID v4 (Idempotency Key)"
+        VARCHAR(36) reference_code UK "UUID v4, server-generated"
         VARCHAR(20) type "TRANSFER, TOPUP, WITHDRAW"
         BIGINT source_wallet_id FK "NULLable"
         BIGINT target_wallet_id FK "NULLable"
@@ -121,7 +121,7 @@ Lưu trữ thông tin tài khoản người dùng, chứng thực danh tính và
 | `password_hash` | `VARCHAR(255)` |    NO    | Không                  | Không                          | Mật khẩu băm (Khuyến nghị chuẩn BCrypt/Argon2id, độ dài 60-128 ký tự). |
 | `full_name`     | `VARCHAR(100)` |    NO    | Không                  | Không                          | Họ và tên đầy đủ của chủ tài khoản.                                    |
 | `email`         | `VARCHAR(100)` |    NO    | Không                  | `UNIQUE (uq_users_email)`      | Email đăng ký và nhận thông báo biến động số dư.                       |
-| `role`          | `VARCHAR(20)`  |    NO    | `'ROLE_USER'`          | `CHECK (role IN ('ROLE_USER')` | Vai trò hệ thống để kiểm soát truy cập (RBAC).                         |
+| `role`          | `VARCHAR(20)`  |    NO    | `'ROLE_USER'`          | `CHECK (role IN ('ROLE_USER', 'ROLE_ADMIN'))` | Vai trò hệ thống để kiểm soát truy cập (RBAC).                         |
 | `created_at`    | `DATETIME(3)`  |    NO    | `CURRENT_TIMESTAMP(3)` | Không                          | Thời điểm tạo tài khoản (chính xác đến mili-giây).                     |
 
 #### Chi tiết Ràng buộc & Chỉ mục:
@@ -143,7 +143,7 @@ Quản lý tài khoản ví điện tử của từng khách hàng, nắm giữ 
 | `is_default` | `TINYINT(1)` | NO | `1` | `chk_wallets_default_currency` | Ví VND có giá trị `1`, ví USD có giá trị `0`. |
 | `default_marker` | `BIGINT` | YES | Cột sinh tự động | `UNIQUE (uq_wallets_one_default)` | Nhận `user_id` với ví mặc định và `NULL` với ví USD. |
 | `status` | `VARCHAR(20)` | NO | `'ACTIVE'` | `CHECK (status IN ('ACTIVE', 'FROZEN', 'CLOSED'))` | Trạng thái hoạt động của ví. |
-| `version` | `BIGINT` | NO | `0` | Không | Phiên bản phục vụ **Khóa lạc quan (Optimistic Locking)** của JPA/Hibernate. |
+| `version` | `BIGINT` | NO | `0` | Không | Bộ đếm phiên bản tăng ở mỗi lần cập nhật số dư bằng atomic `UPDATE` (Pha 2). |
 | `created_at` | `DATETIME(3)` | NO | `CURRENT_TIMESTAMP(3)` | Không | Thời điểm tạo ví. |
 | `updated_at` | `DATETIME(3)` | NO | `CURRENT_TIMESTAMP(3) ON UPDATE` | Không | Thời điểm có biến động số dư hoặc trạng thái ví gần nhất. |
 

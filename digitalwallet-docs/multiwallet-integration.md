@@ -93,7 +93,7 @@ Body mẫu ở bước 7
 }
 ```
 
-Phạm vi tích hợp gồm API ví và liên kết ngân hàng. API giao dịch cũ chọn ví mặc định cho các thao tác của người gọi. Luồng chuyển tiền cũ tra ví đích theo số ví và hiện thiếu kiểm tra đồng tiền. Giới hạn kiểm thử Swagger ở các API trong bảng và xử lý điều kiện đồng tiền trước khi mở giao dịch với ví USD.
+Phạm vi tích hợp ban đầu của tài liệu này gồm API ví và liên kết ngân hàng; ở Pha 2 hoàn chỉnh, các API giao dịch (`/transactions/**`) đã hỗ trợ chọn `?walletId=` và chặn chuyển khoản khác loại tiền tệ (chi tiết xem [apicontract.md](apicontract.md)).
 
 ## Kiểm thử migration độc lập
 

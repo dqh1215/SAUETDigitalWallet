@@ -48,7 +48,7 @@ public class LinkedBankController {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "400",
-                    description = "Validation failed",
+                    description = "Validation failed or wallet not active",
                     content = @Content(
                             schema = @Schema(
                                     implementation = ErrorResponse.class
@@ -57,11 +57,21 @@ public class LinkedBankController {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "401",
-                    description = "Not authenticated"
+                    description = "Not authenticated",
+                    content = @Content(
+                            schema = @Schema(
+                                    implementation = ErrorResponse.class
+                            )
+                    )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "Wallet not found"
+                    description = "Wallet not found",
+                    content = @Content(
+                            schema = @Schema(
+                                    implementation = ErrorResponse.class
+                            )
+                    )
             )
     })
     public ResponseEntity<ApiResponse<LinkedBankResponse>> linkBank(
@@ -101,12 +111,31 @@ public class LinkedBankController {
                     description = "Linked bank accounts retrieved"
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "400",
+                    description = "Wallet ID is not a number",
+                    content = @Content(
+                            schema = @Schema(
+                                    implementation = ErrorResponse.class
+                            )
+                    )
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "401",
-                    description = "Not authenticated"
+                    description = "Not authenticated",
+                    content = @Content(
+                            schema = @Schema(
+                                    implementation = ErrorResponse.class
+                            )
+                    )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "Wallet not found"
+                    description = "Wallet not found",
+                    content = @Content(
+                            schema = @Schema(
+                                    implementation = ErrorResponse.class
+                            )
+                    )
             )
     })
     public ResponseEntity<ApiResponse<List<LinkedBankResponse>>>
@@ -138,12 +167,31 @@ public class LinkedBankController {
                     description = "Bank account unlinked"
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid ID, invalid walletId, or wallet not active",
+                    content = @Content(
+                            schema = @Schema(
+                                    implementation = ErrorResponse.class
+                            )
+                    )
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "401",
-                    description = "Not authenticated"
+                    description = "Not authenticated",
+                    content = @Content(
+                            schema = @Schema(
+                                    implementation = ErrorResponse.class
+                            )
+                    )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "Linked bank account not found"
+                    description = "Linked bank account not found",
+                    content = @Content(
+                            schema = @Schema(
+                                    implementation = ErrorResponse.class
+                            )
+                    )
             )
     })
     public ResponseEntity<ApiResponse<Void>> unlinkBank(
