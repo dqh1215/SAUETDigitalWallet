@@ -7,6 +7,16 @@ import http from 'k6/http';
 import { check } from 'k6';
 import { newIdempotencyKey } from './idempotency.js';
 
+function getHeader(headers, name) {
+  if (!headers) return undefined;
+  if (name in headers) return headers[name];
+  const lower = name.toLowerCase();
+  for (const key of Object.keys(headers)) {
+    if (key.toLowerCase() === lower) return headers[key];
+  }
+  return undefined;
+}
+
 export class ApiClient {
   constructor(baseUrl, monitor) {
     this.baseUrl = baseUrl;
@@ -56,7 +66,7 @@ export class ApiClient {
     return {
       status: actual,
       body:   parsedBody,
-      replayed: !!(res && res.headers && res.headers['Idempotent-Replayed'] === 'true'),
+      replayed: String(getHeader(res && res.headers, 'Idempotent-Replayed') || '').toLowerCase() === 'true',
       durationMs: res ? res.timings.duration : null,
       error,
     };
@@ -64,14 +74,14 @@ export class ApiClient {
 
   // ── Public ───────────────────────────────────────────────────────────────
 
-  register(payload) {
+  register(payload, state = undefined) {
     return this._request('POST', '/api/v1/auth/register',
-      { requestName: 'register', expected: [201], body: payload });
+      { requestName: 'register', expected: [201], body: payload, state });
   }
 
-  login(payload) {
+  login(payload, state = undefined) {
     return this._request('POST', '/api/v1/auth/login',
-      { requestName: 'login', expected: [200], body: payload });
+      { requestName: 'login', expected: [200], body: payload, state });
   }
 
   getWallet(token) {
