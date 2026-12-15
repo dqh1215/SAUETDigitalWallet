@@ -25,12 +25,18 @@ fi
 export SPRING_DATASOURCE_URL="jdbc:mysql://${DB_HOST}:${DB_PORT}/${DB_NAME}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
 export SPRING_DATASOURCE_USERNAME="$DB_USER"
 export SPRING_DATASOURCE_PASSWORD="$DB_PASS"
-export SPRING_JPA_HIBERNATE_DDL_AUTO=update
+# Schema do migration tạo (10_mysql.sh / 90_reset_db.sh); app chỉ kiểm tra.
+export SPRING_JPA_HIBERNATE_DDL_AUTO=validate
 export SERVER_PORT="$APP_PORT"
+export DB_POOL_SIZE
 # Backend không còn secret mặc định: sinh secret ngẫu nhiên cho mỗi lần chạy nếu chưa có.
 export APP_JWT_SECRET="${APP_JWT_SECRET:-$(head -c 32 /dev/urandom | od -An -tx1 | tr -d " \n")}"
 
-setsid nohup java -Xms1g -Xmx2g -jar "$JAR" < /dev/null > "$APP_LOG" 2>&1 &
+setsid nohup java -Xms1g -Xmx2g \
+  -XX:+UseG1GC -XX:+OptimizeStringConcat \
+  -Djava.security.egd=file:/dev/./urandom \
+  -Duser.timezone=UTC \
+  -jar "$JAR" < /dev/null > "$APP_LOG" 2>&1 &
 APP_PID=$!
 echo "$APP_PID" > "$APP_PID_FILE"
 log "SUT pid=$APP_PID, log=$APP_LOG"

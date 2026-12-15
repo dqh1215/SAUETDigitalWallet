@@ -5,6 +5,17 @@
 
 import http from 'k6/http';
 import { check } from 'k6';
+import { newIdempotencyKey } from './idempotency.js';
+
+function getHeader(headers, name) {
+  if (!headers) return undefined;
+  if (name in headers) return headers[name];
+  const lower = name.toLowerCase();
+  for (const key of Object.keys(headers)) {
+    if (key.toLowerCase() === lower) return headers[key];
+  }
+  return undefined;
+}
 
 export class ApiClient {
   constructor(baseUrl, monitor) {
@@ -12,10 +23,11 @@ export class ApiClient {
     this.monitor = monitor;
   }
 
-  _request(method, path, { token, body, requestName, expected, state }) {
+  _request(method, path, { token, body, requestName, expected, state, idempotencyKey }) {
     const url = `${this.baseUrl}${path}`;
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers['Authorization'] = `Bearer ${token}`;
+    if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
 
     let res = null, actual = null, error = null;
     try {
@@ -54,6 +66,7 @@ export class ApiClient {
     return {
       status: actual,
       body:   parsedBody,
+      replayed: String(getHeader(res && res.headers, 'Idempotent-Replayed') || '').toLowerCase() === 'true',
       durationMs: res ? res.timings.duration : null,
       error,
     };
@@ -61,14 +74,14 @@ export class ApiClient {
 
   // ── Public ───────────────────────────────────────────────────────────────
 
-  register(payload) {
+  register(payload, state = undefined) {
     return this._request('POST', '/api/v1/auth/register',
-      { requestName: 'register', expected: [201], body: payload });
+      { requestName: 'register', expected: [201], body: payload, state });
   }
 
-  login(payload) {
+  login(payload, state = undefined) {
     return this._request('POST', '/api/v1/auth/login',
-      { requestName: 'login', expected: [200], body: payload });
+      { requestName: 'login', expected: [200], body: payload, state });
   }
 
   getWallet(token) {
@@ -91,19 +104,25 @@ export class ApiClient {
       { requestName: 'linkBank', expected: [201], token, body: payload });
   }
 
-  topUp(token, payload, expected = [200]) {
+  // Pha 2: bắt buộc Idempotency-Key. Mặc định mỗi lệnh một key mới; truyền key cũ
+  // (cùng body) để mô phỏng client gửi lại — server trả kết quả cũ, không trừ/cộng lần nữa.
+  topUp(token, payload, expected = [200], state = undefined, idempotencyKey = newIdempotencyKey()) {
     return this._request('POST', '/api/v1/transactions/topup',
-      { requestName: 'topUp', expected, token, body: payload });
+      { requestName: 'topUp', expected, token, body: payload, state, idempotencyKey });
   }
 
-  transfer(token, payload, expected = [200]) {
+  // Pha 2: bắt buộc Idempotency-Key. Mặc định mỗi lệnh một key mới; truyền key cũ
+  // (cùng body) để mô phỏng client gửi lại — server trả kết quả cũ, không trừ/cộng lần nữa.
+  transfer(token, payload, expected = [200], state = undefined, idempotencyKey = newIdempotencyKey()) {
     return this._request('POST', '/api/v1/transactions/transfer',
-      { requestName: 'transfer', expected, token, body: payload });
+      { requestName: 'transfer', expected, token, body: payload, state, idempotencyKey });
   }
 
-  withdraw(token, payload, expected = [200]) {
+  // Pha 2: bắt buộc Idempotency-Key. Mặc định mỗi lệnh một key mới; truyền key cũ
+  // (cùng body) để mô phỏng client gửi lại — server trả kết quả cũ, không trừ/cộng lần nữa.
+  withdraw(token, payload, expected = [200], state = undefined, idempotencyKey = newIdempotencyKey()) {
     return this._request('POST', '/api/v1/transactions/withdraw',
-      { requestName: 'withdraw', expected, token, body: payload });
+      { requestName: 'withdraw', expected, token, body: payload, state, idempotencyKey });
   }
 
   unlinkBank(token, id) {
