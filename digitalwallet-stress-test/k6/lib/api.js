@@ -7,32 +7,36 @@ import http from 'k6/http';
 import { check } from 'k6';
 import { newIdempotencyKey } from './idempotency.js';
 
+function getHeader(headers, name) {
+  if (!headers) return undefined;
+  if (name in headers) return headers[name];
+  const lower = name.toLowerCase();
+  for (const key of Object.keys(headers)) {
+    if (key.toLowerCase() === lower) return headers[key];
+  }
+  return undefined;
+}
+
+function withWallet(path, walletId) {
+  if (walletId === null || walletId === undefined) return path;
+  const sep = path.includes('?') ? '&' : '?';
+  return `${path}${sep}walletId=${encodeURIComponent(String(walletId))}`;
+}
+
 export class ApiClient {
   constructor(baseUrl, monitor) {
     this.baseUrl = baseUrl;
     this.monitor = monitor;
   }
 
-  _request(method, path, { token, body, requestName, expected, state, idempotencyKey }) {
-    const url = `${this.baseUrl}${path}`;
-    const headers = { 'Content-Type': 'application/json' };
-    if (token) headers['Authorization'] = `Bearer ${token}`;
-    if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
-
-    let res = null, actual = null, error = null;
-    try {
-      res = http.request(method, url, body ? JSON.stringify(body) : null, { headers });
-      actual = res.status;
-    } catch (e) {
-      error = e && e.message ? e.message : String(e);
-    }
+  _processResponse(res, error, { requestName, expected, state, idempotencyKey }) {
+    const actual = res ? res.status : null;
 
     let parsedBody = null;
     if (res && res.body) {
       try { parsedBody = JSON.parse(res.body); } catch (_) { parsedBody = res.body; }
     }
 
-    // Detail: chỉ ghi khi failure (body hoặc message network error).
     let detail = '';
     const expectedIncludes = (v) => v !== null && v !== undefined && expected.indexOf(v) >= 0;
     const isFailure = error || !expectedIncludes(actual);
@@ -44,8 +48,9 @@ export class ApiClient {
       }
     }
 
+    const durationMs = res && res.timings ? res.timings.duration : null;
     this.monitor.recordRequest({
-      request: requestName, state, expected, actual, error, detail,
+      request: requestName, state, expected, actual, error, detail, durationMs,
     });
 
     const resForCheck = res ?? { status: 0 };
@@ -55,71 +60,131 @@ export class ApiClient {
 
     return {
       status: actual,
-      body:   parsedBody,
-      replayed: !!(res && res.headers && res.headers['Idempotent-Replayed'] === 'true'),
-      durationMs: res ? res.timings.duration : null,
+      body: parsedBody,
+      replayed: String(getHeader(res && res.headers, 'Idempotent-Replayed') || '').toLowerCase() === 'true',
+      durationMs,
       error,
+      idempotencyKey,
     };
   }
 
-  // ── Public ───────────────────────────────────────────────────────────────
+  _request(method, path, { token, body, requestName, expected, state, idempotencyKey }) {
+    const url = `${this.baseUrl}${path}`;
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
 
-  register(payload) {
+    let res = null, error = null;
+    try {
+      res = http.request(method, url, body ? JSON.stringify(body) : null, { headers });
+    } catch (e) {
+      error = e && e.message ? e.message : String(e);
+    }
+
+    return this._processResponse(res, error, { requestName, expected, state, idempotencyKey });
+  }
+
+  /** Gửi đồng thời nhiều request (dùng cho kịch bản doubleSpend UC2). */
+  batchMoneyRequests(specs) {
+    const reqs = specs.map((s) => {
+      const headers = { 'Content-Type': 'application/json' };
+      if (s.token) headers['Authorization'] = `Bearer ${s.token}`;
+      if (s.idempotencyKey) headers['Idempotency-Key'] = s.idempotencyKey;
+      return {
+        method: s.method || 'POST',
+        url: `${this.baseUrl}${withWallet(s.path, s.walletId)}`,
+        body: s.body ? JSON.stringify(s.body) : null,
+        params: { headers },
+      };
+    });
+
+    const responses = http.batch(reqs);
+    return specs.map((s, idx) => {
+      const res = responses[idx];
+      const err = (!res || res.status === 0) ? (res && res.error ? res.error : 'batch network error') : null;
+      return this._processResponse(res, err, {
+        requestName: s.requestName,
+        expected: s.expected,
+        state: s.state,
+        idempotencyKey: s.idempotencyKey,
+      });
+    });
+  }
+
+  // ── Auth ─────────────────────────────────────────────────────────────────
+
+  register(payload, state = undefined) {
     return this._request('POST', '/api/v1/auth/register',
-      { requestName: 'register', expected: [201], body: payload });
+      { requestName: 'register', expected: [201], body: payload, state });
   }
 
-  login(payload) {
+  login(payload, state = undefined) {
     return this._request('POST', '/api/v1/auth/login',
-      { requestName: 'login', expected: [200], body: payload });
+      { requestName: 'login', expected: [200], body: payload, state });
   }
 
-  getWallet(token) {
+  // ── Wallets ──────────────────────────────────────────────────────────────
+
+  getWallet(token, state = undefined) {
     return this._request('GET', '/api/v1/wallets/me',
-      { requestName: 'viewBalance', expected: [200], token });
+      { requestName: 'viewBalance', expected: [200], token, state });
   }
 
-  getLinkedBanks(token) {
-    return this._request('GET', '/api/v1/linked-banks',
-      { requestName: 'viewAccounts', expected: [200], token });
+  listWallets(token, state = undefined) {
+    return this._request('GET', '/api/v1/wallets',
+      { requestName: 'listWallets', expected: [200], token, state });
   }
 
-  getTransactions(token) {
-    return this._request('GET', '/api/v1/transactions',
-      { requestName: 'viewHistory', expected: [200], token });
+  createWallet(token, currency = 'USD', expected = [201], state = undefined) {
+    return this._request('POST', '/api/v1/wallets',
+      { requestName: 'createWallet', expected, token, body: { currency }, state });
   }
 
-  linkBank(token, payload) {
-    return this._request('POST', '/api/v1/linked-banks',
-      { requestName: 'linkBank', expected: [201], token, body: payload });
+  getWalletById(token, walletId, state = undefined) {
+    return this._request('GET', `/api/v1/wallets/${walletId}`,
+      { requestName: 'viewBalance', expected: [200], token, state });
   }
 
-  // Pha 2: bắt buộc Idempotency-Key. Mặc định mỗi lệnh một key mới; truyền key cũ
-  // (cùng body) để mô phỏng client gửi lại — server trả kết quả cũ, không trừ/cộng lần nữa.
-  topUp(token, payload, expected = [200], state = undefined, idempotencyKey = newIdempotencyKey()) {
-    return this._request('POST', '/api/v1/transactions/topup',
+  // ── Linked Banks & History ───────────────────────────────────────────────
+
+  getLinkedBanks(token, walletId = null, state = undefined) {
+    return this._request('GET', withWallet('/api/v1/linked-banks', walletId),
+      { requestName: 'viewAccounts', expected: [200], token, state });
+  }
+
+  getTransactions(token, walletId = null, state = undefined) {
+    return this._request('GET', withWallet('/api/v1/transactions', walletId),
+      { requestName: 'viewHistory', expected: [200], token, state });
+  }
+
+  linkBank(token, payload, walletId = null, state = undefined) {
+    return this._request('POST', withWallet('/api/v1/linked-banks', walletId),
+      { requestName: 'linkBank', expected: [201], token, body: payload, state });
+  }
+
+  // ── Money Movements (Idempotency-Key required) ───────────────────────────
+
+  topUp(token, payload, expected = [200], state = undefined, idempotencyKey = newIdempotencyKey(), walletId = null) {
+    return this._request('POST', withWallet('/api/v1/transactions/topup', walletId),
       { requestName: 'topUp', expected, token, body: payload, state, idempotencyKey });
   }
 
-  // Pha 2: bắt buộc Idempotency-Key. Mặc định mỗi lệnh một key mới; truyền key cũ
-  // (cùng body) để mô phỏng client gửi lại — server trả kết quả cũ, không trừ/cộng lần nữa.
-  transfer(token, payload, expected = [200], state = undefined, idempotencyKey = newIdempotencyKey()) {
-    return this._request('POST', '/api/v1/transactions/transfer',
+  transfer(token, payload, expected = [200], state = undefined, idempotencyKey = newIdempotencyKey(), walletId = null) {
+    return this._request('POST', withWallet('/api/v1/transactions/transfer', walletId),
       { requestName: 'transfer', expected, token, body: payload, state, idempotencyKey });
   }
 
-  // Pha 2: bắt buộc Idempotency-Key. Mặc định mỗi lệnh một key mới; truyền key cũ
-  // (cùng body) để mô phỏng client gửi lại — server trả kết quả cũ, không trừ/cộng lần nữa.
-  withdraw(token, payload, expected = [200], state = undefined, idempotencyKey = newIdempotencyKey()) {
-    return this._request('POST', '/api/v1/transactions/withdraw',
+  withdraw(token, payload, expected = [200], state = undefined, idempotencyKey = newIdempotencyKey(), walletId = null) {
+    return this._request('POST', withWallet('/api/v1/transactions/withdraw', walletId),
       { requestName: 'withdraw', expected, token, body: payload, state, idempotencyKey });
   }
 
-  unlinkBank(token, id) {
-    return this._request('DELETE', `/api/v1/linked-banks/${id}`,
-      { requestName: 'unlinkBank', expected: [200], token });
+  unlinkBank(token, id, walletId = null, state = undefined) {
+    return this._request('DELETE', withWallet(`/api/v1/linked-banks/${id}`, walletId),
+      { requestName: 'unlinkBank', expected: [200], token, state });
   }
 
+  // ── Smoke Probes ─────────────────────────────────────────────────────────
 
   probeRegisterInvalid() {
     return this._request('POST', '/api/v1/auth/register', {

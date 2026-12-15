@@ -4,6 +4,11 @@ const PROFILES = {
   stress: '../../config/profiles/stress.json',
 };
 
+const MDP_CONFIGS = {
+  v1: '../../config/mdp.json',
+  v2: '../../config/mdp_v2.json',
+};
+
 const loadJson = (url) => {
   const p = url.startsWith('file://') ? url.slice(7) : url;
   return JSON.parse(open(p));
@@ -12,8 +17,10 @@ const EPS = 1e-6;
 const near = (a, b) => Math.abs(a - b) <= EPS;
 const dataKeys = (obj) => Object.keys(obj).filter((k) => !k.startsWith('_'));
 
-export function loadConfig(profileName) {
-  const mdpRaw = loadJson(import.meta.resolve('../../config/mdp.json'));
+export function loadConfig(profileName, workload = 'v1') {
+  const mdpUrl = MDP_CONFIGS[workload];
+  if (!mdpUrl) throw new Error(`Unknown workload: "${workload}" (v1|v2)`);
+  const mdpRaw = loadJson(import.meta.resolve(mdpUrl));
   const profileUrl = PROFILES[profileName];
   if (!profileUrl) throw new Error(`Unknown profile: "${profileName}" (smoke|load|stress)`);
   return new Config(mdpRaw, loadJson(import.meta.resolve(profileUrl)));
@@ -31,6 +38,13 @@ export class MdpConfig {
     this.money = raw.money;
     this.tokenTimeoutJitter = raw.tokenTimeoutJitterPercent;
     this.insufficientProb = raw.insufficientBalanceProbability;
+    this.wallets = raw.wallets ?? { maxWallets: 1, secondaryCurrencies: [] };
+    this.v2 = raw.v2 ?? {
+      conflictRetryMaxAttempts: 3,
+      conflictRetryDelayMs: 1000,
+      transientRecheckMaxAttempts: 2,
+      transientRecheckDelayMs: 500,
+    };
     this._validate();
   }
 
@@ -58,6 +72,9 @@ export class MdpConfig {
     }
     if (!(this.tokenTimeoutJitter >= 0 && this.tokenTimeoutJitter <= 1)) {
       throw new Error('[mdp] tokenTimeoutJitterPercent must be in [0,1]');
+    }
+    if (!(this.wallets.maxWallets >= 1)) {
+      throw new Error('[mdp] wallets.maxWallets must be >= 1');
     }
   }
 

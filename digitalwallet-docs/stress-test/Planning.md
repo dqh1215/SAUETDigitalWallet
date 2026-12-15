@@ -195,3 +195,35 @@ Khi một hành động không đủ điều kiện, tỉ lệ của các hành 
 1. **Giới hạn liên kết ngân hàng.** Mỗi ví không bị giới hạn số tài khoản bank liên kết, và phải tự thêm tài khoản liên kết. Hành động top-up sẽ chuyển tiền từ tài khoản liên kết tới số dư chung của ví (mặc định luôn thành công).
 2. **Rate limiting hoặc khóa tài khoản.** Không có.
 3. **Các giá trị tự gán** (xác suất ở mục 2.2, μ, think time, số account mỗi bậc) có thể thay thế (configuration của test).
+
+---
+
+## 6. Phụ lục Pha 2 – Kế hoạch Stress Test V2
+
+### 6.1. Tách Load Generator & SUT (Đối chứng A / B / C)
+
+| Cấu hình | Mô tả | Mục đích |
+| --- | --- | --- |
+| **A – Pha 1 cùng máy (`results_final`)** | k6 và SUT chung 1 instance Kaggle | Mốc lịch sử (315,555 req, 1,119 lỗi `409`, CPU 100%) |
+| **B – Pha 1 tách hai máy** | `WORKLOAD=v1` + `--seed 42`, SUT và LoadGen tách 2 máy | Tách ảnh hưởng tranh chấp CPU của k6 |
+| **C – Pha 2 tách hai máy** | `WORKLOAD=v1` + `--seed 42` trên backend Pha 2 | Đo cải tiến backend (atomic update + retry + pool 20) trên workload tương đương B |
+
+- Đo `baseline_rtt` (30 HTTP GET nhẹ tới `/v3/api-docs`) bằng `--measure-baseline-rtt` và báo cáo riêng, không trừ thô khỏi `p50/p95/p99`.
+- Ghép log từ 2 máy bằng `orchestrator/merge_results.py` và xuất bảng đối chứng bằng `orchestrator/compare.py`.
+
+### 6.2. Kịch bản & Trọng số MDP V2 (`config/mdp_v2.json`, `WORKLOAD=v2`)
+
+| Hành động | Trọng số | Mục đích |
+| --- | :---: | --- |
+| `linkBank` | 0.15 | Liên kết ngân hàng cho ví VND/USD |
+| `topUp` | 0.22 | Nạp tiền (`Idempotency-Key`, `?walletId=`) |
+| `transfer` | 0.35 | Chuyển tiền (`Idempotency-Key`, atomic lock ordering) |
+| `withdraw` | 0.12 | Rút tiền (`Idempotency-Key`, atomic `balance >= amt`) |
+| `createWallet` | 0.03 | Tạo thêm ví `USD` (`maxWallets = 2`) |
+| `retryDuplicate` | 0.08 | **UC1:** gửi lại cùng `Idempotency-Key` + body, xác minh `referenceCode` & số dư đổi đúng 1 lần |
+| `doubleSpend` | 0.05 | **UC2:** gửi song song 2 lệnh chi `A, B` (`A<=N, B<=N, A+B>N`) qua `http.batch`, xác minh tối đa 1 thành công |
+
+### 6.3. Chỉ số V2 & Quy tắc đối soát trung thực
+- Bổ sung chỉ số: `p50/p95/p99` (`req_duration_ms`), `conflict_409`, `transient_mismatch`, `duplicate_charged`, `double_spend`.
+- `transient_mismatch` chỉ được ghi nhận khi `getWallet` kiểm tra lại sau `500 ms` tối đa `2` lần thấy hội tụ khớp `knownBalance`; nếu vẫn lệch hoặc phát hiện `duplicate_charged` / `double_spend`, hệ thống ghi nhận `invariant_violation` thật và dừng account đó (không che lỗi).
+
