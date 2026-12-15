@@ -140,7 +140,7 @@ sa.uet.digitalwallet_system/
 - **Thành phần:**
   - `controller`: Các `@RestController` (ví dụ: `AuthController`, `WalletController`, `LinkedBankController`, `TransactionController`) ánh xạ URL `/api/v1/**`.
   - `dto.request` / `dto.response`: Các đối tượng đóng gói dữ liệu truyền nhận độc lập với Domain Model.
-  - `handler`: `GlobalExceptionHandler` sử dụng `@RestControllerAdvice` để bắt các Exception (cả Domain lẫn System) và chuyển đổi thành cấu trúc phản hồi lỗi chuẩn `{ "success": false, "errorCode": "...", "message": "..." }`.
+  - `handler`: `GlobalExceptionHandler` sử dụng `@RestControllerAdvice` để bắt các Exception (cả Domain lẫn System) và chuyển đổi thành cấu trúc phản hồi lỗi chuẩn `{ "timestamp": "...", "status": ..., "error": "...", "message": "...", "path": "...", "errors": ... }` (xem [apicontract.md](apicontract.md)).
 
 ### 2.4. Tầng Persistence Adapter (`sa.uet.digitalwallet_system.adapter.out.persistence`)
 - **Vai trò:** Đóng vai trò Driven Adapter, hiện thực hóa các Outbound Ports liên quan đến CSDL MySQL.
@@ -213,7 +213,7 @@ Hệ thống tuân thủ nghiêm ngặt yêu cầu đề bài: **Xác thực qua
   - **Public Endpoints (Không cần Token):**
     - `POST /api/v1/auth/register`: Đăng ký tài khoản.
     - `POST /api/v1/auth/login`: Đăng nhập lấy Token.
-    - `GET /api-docs/**`, `GET /swagger-ui/**`, `GET /swagger-ui.html`: Tài liệu kỹ thuật OpenAPI.
+    - `GET /v3/api-docs/**`, `GET /swagger-ui/**`, `GET /swagger-ui.html`: Tài liệu kỹ thuật OpenAPI.
   - **Protected Endpoints (Bắt buộc Token hợp lệ):**
     - `GET /api/v1/wallets/me` *(Thỏa mãn GET cần xác thực)*.
     - `POST /api/v1/linked-banks`, `DELETE /api/v1/linked-banks/{id}` *(Thỏa mãn POST & DELETE cần xác thực)*.
@@ -242,7 +242,7 @@ Hệ thống kết nối trực tiếp với CSDL MySQL (được đặc tả ch
 ## 6. ĐÓNG GÓI & MÔI TRƯỜNG TRIỂN KHAI (DEPLOYMENT & CONTAINERIZATION)
 
 ### 6.1. Đóng gói Dockerfile đa tầng (Multi-Stage Build)
-Hệ thống sử dụng file [Dockerfile](file:///Users/dllv/Documents/GitHub/SAUETDigitalWallet/digitalwallet-system/Dockerfile) với 2 giai đoạn tách biệt nhằm tối ưu hóa dung lượng image và bảo mật vận hành:
+Hệ thống sử dụng file [Dockerfile](../digitalwallet-system/Dockerfile) với 2 giai đoạn tách biệt nhằm tối ưu hóa dung lượng image và bảo mật vận hành:
 
 - **Stage 1 (Builder):**
   - Base Image: `eclipse-temurin:21-jdk-alpine`.
@@ -270,7 +270,7 @@ Tại lệnh khởi chạy container (`ENTRYPOINT`), hệ thống được cấu
 | :--- | :--- | :---: |
 | **REST API qua JSON** | Giao tiếp JSON chuẩn hóa, `@RestController`, Base URL `/api/v1` | **Đạt** |
 | **Đủ POST, GET, DELETE** | `POST` (Auth, Trans, Bank), `GET` (Wallet, Trans, Bank), `DELETE` (Bank) | **Đạt** |
-| **Tài liệu API OpenAPI** | Tích hợp `springdoc-openapi` tại `/api-docs` và `/swagger-ui.html` | **Đạt** |
+| **Tài liệu API OpenAPI** | Tích hợp `springdoc-openapi` tại `/v3/api-docs` và `/swagger-ui.html` | **Đạt** |
 | **Phân tầng kiến trúc sạch** | Hexagonal Architecture: API $\rightarrow$ Application/Domain $\rightarrow$ Persistence; Domain độc lập hoàn toàn với Web và DB | **Đạt** |
 | **Truy cập dữ liệu qua Repository** | Spring Data JPA Repository + MapStruct Data Mapper | **Đạt** |
 | **Bảo mật & Middleware** | JWT Filter (`OncePerRequestFilter`) tập trung, bảo vệ các endpoint | **Đạt** |

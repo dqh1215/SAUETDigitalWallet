@@ -42,7 +42,7 @@ Trong Pha 1, hệ thống tập trung vào nghiệp vụ người dùng cơ bả
 
 ## 3. CÁC CHỨC NĂNG NGHIỆP VỤ CỐT LÕI
 
-Hệ thống tập trung vào 4 nhóm nghiệp vụ chính tương ứng với mô hình CSDL trong [dbanalysis.md](file:///Users/dllv/Documents/GitHub/SAUETDigitalWallet/digitalwallet-docs/dbanalysis.md):
+Hệ thống tập trung vào 4 nhóm nghiệp vụ chính tương ứng với mô hình CSDL trong [dbanalysis.md](dbanalysis.md):
 
 ```mermaid
 flowchart LR
