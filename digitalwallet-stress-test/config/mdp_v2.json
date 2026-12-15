@@ -1,0 +1,59 @@
+{
+  "_about": "Phase 2 V2 MDP parameters: multi-wallet (VND/USD), UC1 (retryDuplicate) and UC2 (doubleSpend).",
+
+  "zones": {
+    "confirmation": {
+      "_comment": "Action weights when entering the Confirmation zone.",
+      "actions": {
+        "viewBalance": 0.50,
+        "viewAccounts": 0.30,
+        "viewHistory": 0.20
+      }
+    },
+    "transaction": {
+      "_comment": "V2 transaction weights per Phase 2 plan §5.4. Disabled actions are normalized dynamically.",
+      "actions": {
+        "linkBank": 0.15,
+        "topUp": 0.22,
+        "transfer": 0.35,
+        "withdraw": 0.12,
+        "createWallet": 0.03,
+        "retryDuplicate": 0.08,
+        "doubleSpend": 0.05
+      }
+    }
+  },
+
+  "transitions": {
+    "authToConfirmation": 1.0,
+    "confirmationToTransaction": 1.0,
+    "transactionToTransaction": 0.60,
+    "transactionToConfirmation": 0.40
+  },
+
+  "linkedBanks": {
+    "kMin": 5,
+    "kMax": 10
+  },
+
+  "money": {
+    "minAmount": 1000,
+    "maxAmount": 100000,
+    "overflowExtra": 10000
+  },
+
+  "wallets": {
+    "maxWallets": 2,
+    "secondaryCurrencies": ["USD"]
+  },
+
+  "v2": {
+    "conflictRetryMaxAttempts": 3,
+    "conflictRetryDelayMs": 1000,
+    "transientRecheckMaxAttempts": 2,
+    "transientRecheckDelayMs": 500
+  },
+
+  "tokenTimeoutJitterPercent": 0.30,
+  "insufficientBalanceProbability": 0.10
+}

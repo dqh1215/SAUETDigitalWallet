@@ -38,12 +38,21 @@ export class MdpEngine {
     // (0) mustTopUp (từ 400 overdraw lần trước) → force topup
     if (account.mustTopUp && account.linkedBanks.length > 0) return 'topUp';
 
-    // (1) Weighted choice có ràng buộc
+    // (1) Weighted choice có ràng buộc (chuẩn hóa động khi action bị tắt)
     const w = { ...this.transactionWeights };
     w.linkBank = (w.linkBank || 0) * (account.banksAvailableCount / account.K);
     if (account.linkedBanks.length === 0) {
       w.topUp = 0;
       w.withdraw = 0;
+      if ('retryDuplicate' in w) w.retryDuplicate = 0;
+      if ('doubleSpend' in w) w.doubleSpend = 0;
+    }
+    if ('createWallet' in w) {
+      const maxWallets = this.cfg.wallets ? this.cfg.wallets.maxWallets : 1;
+      const currentCount = Array.isArray(account.wallets) && account.wallets.length > 0
+        ? account.wallets.length
+        : (account.walletId ? 1 : 0);
+      if (currentCount >= maxWallets) w.createWallet = 0;
     }
     return this._pickFromWeights(w);
   }
