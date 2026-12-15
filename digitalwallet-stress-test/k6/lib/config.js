@@ -139,7 +139,9 @@ export class ProfileConfig {
       if (this.stages.length === 0) throw new Error('[profile] stages must not be empty');
       let prevAcc = 0, prevRps = 0;
       for (const [i, st] of this.stages.entries()) {
-        if (!(st.accounts > prevAcc)) throw new Error(`[profile] stages[${i}].accounts must strictly increase`);
+        if (!(st.accounts >= 1 && st.accounts >= prevAcc)) {
+          throw new Error(`[profile] stages[${i}].accounts must be >= 1 and non-decreasing`);
+        }
         if (!(st.targetRps > prevRps)) throw new Error(`[profile] stages[${i}].targetRps must strictly increase`);
         if (!(st.activationDurationSec > 0)) throw new Error(`[profile] stages[${i}].activationDurationSec must be > 0`);
         if (!(st.holdDurationSec >= 0)) throw new Error(`[profile] stages[${i}].holdDurationSec must be >= 0`);
