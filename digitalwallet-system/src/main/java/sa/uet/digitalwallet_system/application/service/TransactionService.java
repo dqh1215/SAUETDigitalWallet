@@ -176,7 +176,9 @@ public class TransactionService implements TopupUseCase, WithdrawUseCase, Transf
 
     private RuntimeException creditFailure(Long walletId) {
         return loadWalletPort.loadById(walletId)
-                .<RuntimeException>map(w -> new WalletNotActiveException(w.getWalletNumber()))
+                .<RuntimeException>map(w -> "ACTIVE".equals(w.getStatus())
+                        ? new IllegalArgumentException("Wallet balance limit exceeded")
+                        : new WalletNotActiveException(w.getWalletNumber()))
                 .orElseGet(WalletNotFoundException::new);
     }
 }

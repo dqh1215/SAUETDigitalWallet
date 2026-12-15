@@ -23,7 +23,8 @@ public class WalletBalanceAdapter implements WalletBalancePort {
     @Override
     public boolean credit(Long walletId, long amount) {
         requirePositive(amount);
-        return repository.credit(walletId, amount, LocalDateTime.now(ZoneOffset.UTC)) == 1;
+        long maxAllowed = Long.MAX_VALUE - amount;
+        return repository.credit(walletId, amount, LocalDateTime.now(ZoneOffset.UTC), maxAllowed) == 1;
     }
 
     private void requirePositive(long amount) {
