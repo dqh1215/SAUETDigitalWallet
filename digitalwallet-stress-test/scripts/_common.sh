@@ -11,6 +11,7 @@
 : "${APP_PORT:=8080}"
 : "${APP_LOG:=/tmp/app.log}"
 : "${APP_PID_FILE:=/tmp/app.pid}"
+: "${DB_POOL_SIZE:=20}"
 
 # ── DB ───────────────────────────────────────────────────────────────────────
 : "${DB_NAME:=digitalwallet_db}"
