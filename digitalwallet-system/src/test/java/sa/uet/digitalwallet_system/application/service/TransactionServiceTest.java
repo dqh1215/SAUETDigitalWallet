@@ -95,6 +95,15 @@ class TransactionServiceTest {
     }
 
     @Test
+    void transferToLowerIdWalletWithInsufficientBalanceSkipsTargetLock() {
+        stubTransfer(wallet(20L, "ACTIVE").withBalance(50L), wallet(10L, "ACTIVE"));
+
+        assertThrows(InsufficientBalanceException.class,
+                () -> service.transfer(new TransferCommand(20L, "WAL10", 100L, null)));
+        verifyNoInteractions(walletBalancePort, saveTransactionPort);
+    }
+
+    @Test
     void failedDebitOnWalletFrozenMeanwhileReportsNotActive() {
         Wallet active = wallet(10L, "ACTIVE");
         when(loadWalletPort.loadById(10L))

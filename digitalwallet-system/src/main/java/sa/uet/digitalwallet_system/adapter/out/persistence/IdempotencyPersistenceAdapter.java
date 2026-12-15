@@ -56,6 +56,14 @@ public class IdempotencyPersistenceAdapter implements IdempotencyPort {
         return repository.deleteExpired(now);
     }
 
+    @Override
+    public int deleteExpiredBatch(LocalDateTime now, int batchSize) {
+        if (batchSize < 1) {
+            throw new IllegalArgumentException("batchSize must be >= 1");
+        }
+        return repository.deleteExpiredBatch(now, batchSize);
+    }
+
     private boolean isIdempotencyUniqueViolation(Throwable ex) {
         for (Throwable t = ex; t != null; t = t.getCause()) {
             String msg = t.getMessage();
