@@ -23,6 +23,10 @@ Thay đổi cho Pha 2 (đã kiểm tra bằng profile `smoke` với backend Pha 
     2. **Idempotency-Key**: `api.js` gửi một UUID mới cho mỗi lệnh `topUp`/`transfer`/`withdraw` (sinh bằng `k6/crypto`, không dùng `Random` có seed nên chuỗi quyết định MDP giữ nguyên như Pha 1). Muốn mô phỏng client gửi lại, truyền key cũ ở tham số cuối; kết quả trả về có `replayed`.
     3. **Cột `state`** trong log của `register`/`login` và `topUp`/`transfer`/`withdraw` trước đây luôn rỗng do `api.js` bỏ qua tham số; nay đã được ghi.
     4. **Repo mặc định & cấu hình JVM/DB**: `SUT_REPO` và notebook trỏ về fork của nhóm Pha 2 (nhánh mặc định). `30_start_app.sh` tự sinh `APP_JWT_SECRET` nếu chưa đặt, đồng bộ cờ JVM (`G1GC`, `UTC`, `/dev/./urandom`) với Docker và hỗ trợ chỉnh `DB_POOL_SIZE` (mặc định `20`).
+    5. **Workload V1 vs V2 & Tách 2 máy**:
+       - `WORKLOAD=v1` (mặc định, `config/mdp.json`): giữ nguyên phân phối hành động Pha 1 để đối chứng công bằng giữa **Cấu hình B (Pha 1 tách máy)** và **Cấu hình C (Pha 2 tách máy)** khi dùng cùng `--seed`.
+       - `WORKLOAD=v2` (`config/mdp_v2.json`): bổ sung `createWallet` (`USD`), `retryDuplicate` (UC1), `doubleSpend` (UC2 song song qua `http.batch`), retry `409` tối đa 3 lần cùng `Idempotency-Key`, và kiểm tra hội tụ `transient_mismatch` (500ms × 2).
+       - **Tách SUT / LoadGen**: chạy `notebooks/DigitalWallet_SUT.ipynb` trên máy SUT và `notebooks/DigitalWallet_LoadGen.ipynb` trên máy LoadGen (hỗ trợ `--measure-baseline-rtt` đo 30 request nền), sau đó ghép log bằng `orchestrator/merge_results.py` và xuất bảng đối chứng bằng `orchestrator/compare.py`.
 
 ## 3. Folder structure
 
@@ -37,7 +41,8 @@ SAUETDigitalWallet/
 └── digitalwallet-stress-test/
     ├── README.md             
     ├── config/
-    │   ├── mdp.json                      # mô hình MDP mô phỏng hành vi người dùng
+    │   ├── mdp.json                      # mô hình MDP V1 (baseline đối chứng B/C)
+    │   ├── mdp_v2.json                   # mô hình MDP V2 (multi-wallet, UC1, UC2)
     │   └── profiles/                     # số account, μ, think time, VU, thời lượng (mục 4)
     │       ├── smoke.json                
     │       ├── load.json
@@ -66,11 +71,17 @@ SAUETDigitalWallet/
     │   └── requirements.txt
     │
     ├── orchestrator/
-    │   ├── run.py                        # reset DB → app → sampler → k6 → đối soát → gom kết quả
-    │   ├── reconcile.py
+    │   ├── run.py                        # (--workload v1|v2, --seed, --measure-baseline-rtt, --base-url)
+    │   ├── reconcile.py                  # tính p50/p95/p99, 409, transient_mismatch, UC1/UC2
+    │   ├── merge_results.py              # ghép kết quả từ LoadGen + SUT (sampler, db dump)
+    │   ├── compare.py                    # xuất bảng đối chứng A / B / C (JSON + Markdown)
+    │   ├── test_orchestrator.py          # unit test cho reconcile / merge / compare
     │   └── visualize.py
     │
     ├── notebooks/
+    │   ├── DigitalWallet_StressTest.ipynb
+    │   ├── DigitalWallet_SUT.ipynb       # máy SUT (App + MySQL + sampler + Ngrok)
+    │   └── DigitalWallet_LoadGen.ipynb   # máy LoadGen (k6 trỏ vào SUT_BASE_URL)
     │
     └── results/                          # thư mục chứa kết quả (log trước khi visualize)
 ```
