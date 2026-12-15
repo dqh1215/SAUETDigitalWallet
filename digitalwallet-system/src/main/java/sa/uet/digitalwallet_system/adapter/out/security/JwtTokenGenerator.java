@@ -19,6 +19,9 @@ public class JwtTokenGenerator implements TokenGeneratorPort {
     public JwtTokenGenerator(@Value("${app.jwt.secret}") String jwtSecret,
                              @Value("${app.jwt.expiration-ms}") long jwtExpirationMs) {
         this.key = JwtKeys.hmacKey(jwtSecret);
+        if (jwtExpirationMs <= 0) {
+            throw new IllegalStateException("app.jwt.expiration-ms (env APP_JWT_EXPIRATION_MS) must be positive");
+        }
         this.jwtExpirationMs = jwtExpirationMs;
     }
 
