@@ -7,7 +7,16 @@ import lombok.experimental.FieldDefaults;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "idempotency_keys")
+@Table(name = "idempotency_keys",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uq_idem_user_key",
+                        columnNames = {"user_id", "idem_key"}
+                )
+        },
+        indexes = {
+                @Index(name = "idx_idem_expires", columnList = "expires_at")
+        })
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
