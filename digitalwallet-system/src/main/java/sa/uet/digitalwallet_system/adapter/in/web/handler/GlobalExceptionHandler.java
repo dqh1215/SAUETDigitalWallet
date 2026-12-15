@@ -21,6 +21,7 @@ import sa.uet.digitalwallet_system.adapter.in.web.dto.response.ErrorResponse;
 import sa.uet.digitalwallet_system.domain.exception.*;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -65,6 +66,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DuplicateWalletCurrencyException.class)
     public ResponseEntity<ErrorResponse> handleDuplicateWalletCurrency(DuplicateWalletCurrencyException ex, HttpServletRequest request) {
         return buildErrorResponse(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI(), null);
+    }
+
+    @ExceptionHandler(WalletNumberCollisionException.class)
+    public ResponseEntity<ErrorResponse> handleWalletNumberCollision(WalletNumberCollisionException ex, HttpServletRequest request) {
+        return buildErrorResponse(HttpStatus.CONFLICT, "Could not allocate a unique wallet number. Please try again.", request.getRequestURI(), null);
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)
@@ -158,7 +164,7 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ErrorResponse> buildErrorResponse(HttpStatus status, String message, String path, Map<String, String> errors) {
         ErrorResponse body = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
+                .timestamp(LocalDateTime.now(ZoneOffset.UTC))
                 .status(status.value())
                 .error(status.getReasonPhrase())
                 .message(message)

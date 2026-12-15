@@ -79,7 +79,7 @@ class UnlinkBankEndpointTest {
         if (explicitWallet) {
             request.param("walletId", Long.toString(selectedWalletId));
             when(getWalletUseCase.getWallet(USER_ID, selectedWalletId)).thenReturn(Wallet.builder()
-                    .id(selectedWalletId).userId(USER_ID).currency("USD").isDefault(false).build());
+                    .id(selectedWalletId).userId(USER_ID).currency("USD").isDefault(false).status("ACTIVE").build());
         } else {
             stubWallet(USER_ID, selectedWalletId);
         }
@@ -227,7 +227,7 @@ class UnlinkBankEndpointTest {
     void cannotUnlinkBankFromAnotherWalletOfSameUser() throws Exception {
         long usdWalletId = 11L;
         when(getWalletUseCase.getWallet(USER_ID, usdWalletId)).thenReturn(Wallet.builder()
-                .id(usdWalletId).userId(USER_ID).currency("USD").isDefault(false).build());
+                .id(usdWalletId).userId(USER_ID).currency("USD").isDefault(false).status("ACTIVE").build());
         when(repository.findByIdAndWalletId(BANK_ID, usdWalletId)).thenReturn(Optional.empty());
 
         mockMvc.perform(delete(ENDPOINT).param("walletId", String.valueOf(usdWalletId))
@@ -248,6 +248,18 @@ class UnlinkBankEndpointTest {
                         .header("Authorization", "Bearer " + tokenFor(USER_ID)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Wallet not found"));
+
+        verifyNoInteractions(repository, mapper);
+    }
+
+    @Test
+    void inactiveWalletReturns400WithoutUnlinking() throws Exception {
+        when(getWalletUseCase.getWallet(USER_ID)).thenReturn(Wallet.builder()
+                .id(WALLET_ID).userId(USER_ID).walletNumber("WAL" + WALLET_ID)
+                .balance(0L).status("FROZEN").build());
+
+        unlinkWithToken(ENDPOINT, tokenFor(USER_ID))
+                .andExpect(status().isBadRequest());
 
         verifyNoInteractions(repository, mapper);
     }

@@ -78,6 +78,15 @@ class WalletBalancePersistenceTest {
     }
 
     @Test
+    void creditBeyondMaxLongReturnsFalseWithoutOverflow() {
+        Long w = newWallet(Long.MAX_VALUE - 10L, "ACTIVE");
+        assertEquals(Boolean.FALSE, tx.execute(s -> balancePort.credit(w, 11L)));
+        assertEquals(Long.MAX_VALUE - 10L, balance(w));
+        assertEquals(Boolean.TRUE, tx.execute(s -> balancePort.credit(w, 10L)));
+        assertEquals(Long.MAX_VALUE, balance(w));
+    }
+
+    @Test
     void nonExistingWalletReturnsFalse() {
         assertEquals(Boolean.FALSE, tx.execute(s -> balancePort.debit(-1L, 10)));
         assertEquals(Boolean.FALSE, tx.execute(s -> balancePort.credit(-1L, 10)));

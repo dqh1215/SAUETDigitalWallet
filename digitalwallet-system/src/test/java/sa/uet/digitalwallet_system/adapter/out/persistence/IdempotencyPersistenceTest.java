@@ -16,6 +16,7 @@ import sa.uet.digitalwallet_system.domain.model.IdempotencyRecord;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -110,7 +111,7 @@ class IdempotencyPersistenceTest {
     void cleanupOnlyDeletesCompletedAndExpired() {
         Long uid = newUser();
         Long txId = newTopupTransaction(uid);
-        LocalDateTime past = LocalDateTime.now().minusHours(1);
+        LocalDateTime past = LocalDateTime.now(ZoneOffset.UTC).minusHours(1);
 
         IdempotencyRecord expiredDone = tx.execute(s -> idempotencyPort.insert(uid, "done-expired-" + UUID.randomUUID(), hash('a'), past));
         IdempotencyRecord expiredPending = tx.execute(s -> idempotencyPort.insert(uid, "pend-expired-" + UUID.randomUUID(), hash('a'), past));
@@ -120,16 +121,46 @@ class IdempotencyPersistenceTest {
             idempotencyPort.attachTransaction(liveDone.getId(), txId);
         });
 
-        tx.executeWithoutResult(s -> idempotencyPort.deleteExpired(LocalDateTime.now()));
+        tx.executeWithoutResult(s -> idempotencyPort.deleteExpired(LocalDateTime.now(ZoneOffset.UTC)));
 
         assertTrue(idempotencyPort.findByUserIdAndKey(uid, expiredDone.getIdemKey()).isEmpty());
         assertTrue(idempotencyPort.findByUserIdAndKey(uid, expiredPending.getIdemKey()).isPresent(), "key đang xử lý không được xóa");
         assertTrue(idempotencyPort.findByUserIdAndKey(uid, liveDone.getIdemKey()).isPresent(), "key chưa hết hạn không được xóa");
     }
 
+    @Test
+    void cleanupBatchRespectsLimitAndDeletesOnlyCompletedExpired() {
+        Long uid = newUser();
+        Long txId = newTopupTransaction(uid);
+        LocalDateTime past = LocalDateTime.now(ZoneOffset.UTC).minusHours(1);
+
+        IdempotencyRecord expiredDone1 = tx.execute(s -> idempotencyPort.insert(uid, "batch-done-1-" + UUID.randomUUID(), hash('a'), past));
+        IdempotencyRecord expiredDone2 = tx.execute(s -> idempotencyPort.insert(uid, "batch-done-2-" + UUID.randomUUID(), hash('a'), past));
+        IdempotencyRecord expiredPending = tx.execute(s -> idempotencyPort.insert(uid, "batch-pend-" + UUID.randomUUID(), hash('a'), past));
+        IdempotencyRecord liveDone = tx.execute(s -> idempotencyPort.insert(uid, "batch-live-" + UUID.randomUUID(), hash('a'), expiresIn(1)));
+        tx.executeWithoutResult(s -> {
+            idempotencyPort.attachTransaction(expiredDone1.getId(), txId);
+            idempotencyPort.attachTransaction(expiredDone2.getId(), txId);
+            idempotencyPort.attachTransaction(liveDone.getId(), txId);
+        });
+
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        int firstBatch = tx.execute(s -> idempotencyPort.deleteExpiredBatch(now, 1));
+        int secondBatch = tx.execute(s -> idempotencyPort.deleteExpiredBatch(now, 1));
+        int thirdBatch = tx.execute(s -> idempotencyPort.deleteExpiredBatch(now, 1));
+
+        assertEquals(1, firstBatch);
+        assertEquals(1, secondBatch);
+        assertEquals(0, thirdBatch);
+        assertTrue(idempotencyPort.findByUserIdAndKey(uid, expiredDone1.getIdemKey()).isEmpty());
+        assertTrue(idempotencyPort.findByUserIdAndKey(uid, expiredDone2.getIdemKey()).isEmpty());
+        assertTrue(idempotencyPort.findByUserIdAndKey(uid, expiredPending.getIdemKey()).isPresent(), "key đang xử lý không được xóa");
+        assertTrue(idempotencyPort.findByUserIdAndKey(uid, liveDone.getIdemKey()).isPresent(), "key chưa hết hạn không được xóa");
+    }
+
     // ---------- helpers ----------
     private String hash(char c) { return String.valueOf(c).repeat(64); }
-    private LocalDateTime expiresIn(int days) { return LocalDateTime.now().plusDays(days); }
+    private LocalDateTime expiresIn(int days) { return LocalDateTime.now(ZoneOffset.UTC).plusDays(days); }
 
     private Long newUser() {
         String name = "t" + UUID.randomUUID().toString().substring(0, 12);

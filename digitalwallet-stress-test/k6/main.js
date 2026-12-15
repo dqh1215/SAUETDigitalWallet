@@ -17,9 +17,11 @@ import { Account }         from './lib/account.js';
 
 const PROFILE  = __ENV.PROFILE  || 'smoke';
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
+const WORKLOAD = __ENV.WORKLOAD || 'v1';
+const SEED     = __ENV.SEED ? parseInt(__ENV.SEED, 10) : undefined;
 
 // Init context: cfg, monitor, options.
-const cfg     = loadConfig(PROFILE);
+const cfg     = loadConfig(PROFILE, WORKLOAD);
 const monitor = new Monitor(cfg);                 // Rate threshold khai báo 1 lần toàn cục
 
 export const options = {
@@ -45,7 +47,7 @@ export const options = {
 
 export function setup() {
   const runId    = generateRunId();
-  const rng      = new Random();
+  const rng      = new Random(SEED);
   const data     = new DataFactory(runId, rng);
   const api      = new ApiClient(BASE_URL, monitor);
 
@@ -129,14 +131,15 @@ export function setup() {
 export default function (data) {
   if (__ITER > 0) { sleep(3600); return; }
 
-  const rng   = new Random();
-  const dataF = new DataFactory(data.runId, rng);
-  const api   = new ApiClient(BASE_URL, monitor);
-  const mdp   = new MdpEngine(cfg.mdp, rng);
+  const vuSeed = (SEED !== undefined && !Number.isNaN(SEED)) ? (SEED + __VU) : undefined;
+  const rng    = new Random(vuSeed);
+  const dataF  = new DataFactory(data.runId, rng);
+  const api    = new ApiClient(BASE_URL, monitor);
+  const mdp    = new MdpEngine(cfg.mdp, rng);
 
   let accCounter = 0;
   const makeAccount = () => new Account({
-    seq: `vu${__VU}_${++accCounter}`, data: dataF, api, mdp, monitor, rng, cfg,
+    seq: `vu${__VU}_${++accCounter}`, data: dataF, api, mdp, monitor, rng, cfg, workload: WORKLOAD,
   });
 
   // Bootstrap: register → login → linkBank(1). Log qua ApiClient với state='bootstrap'.
@@ -194,10 +197,13 @@ function dispatch(account, action, state, receivingWalletNumbers) {
     case 'viewBalance':  return account.getWallet();
     case 'viewAccounts': return account.getLinkedBanks();
     case 'viewHistory':  return account.getHistory();
-    case 'linkBank':     return account.linkBank();
-    case 'topUp':        return account.topUp();
-    case 'transfer':     return account.transfer(receivingWalletNumbers);
-    case 'withdraw':     return account.withdraw();
+    case 'linkBank':       return account.linkBank();
+    case 'createWallet':   return account.createWallet();
+    case 'topUp':          return account.topUp();
+    case 'transfer':       return account.transfer(receivingWalletNumbers);
+    case 'withdraw':       return account.withdraw();
+    case 'retryDuplicate': return account.retryDuplicate();
+    case 'doubleSpend':    return account.doubleSpend(receivingWalletNumbers);
     default: throw new Error(`[main] unknown action: "${action}"`);
   }
 }

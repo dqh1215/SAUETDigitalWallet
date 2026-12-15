@@ -12,6 +12,7 @@ import sa.uet.digitalwallet_system.domain.model.TransactionCursor;
 import sa.uet.digitalwallet_system.domain.model.Wallet;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -48,7 +49,7 @@ public class TransactionService implements TopupUseCase, WithdrawUseCase, Transf
                 .linkedBankAccountId(command.getLinkedBankAccountId())
                 .amount(command.getAmount())
                 .description(command.getDescription())
-                .createdAt(LocalDateTime.now())
+                .createdAt(LocalDateTime.now(ZoneOffset.UTC))
                 .build());
     }
 
@@ -69,7 +70,7 @@ public class TransactionService implements TopupUseCase, WithdrawUseCase, Transf
                 .linkedBankAccountId(command.getLinkedBankAccountId())
                 .amount(command.getAmount())
                 .description(command.getDescription())
-                .createdAt(LocalDateTime.now())
+                .createdAt(LocalDateTime.now(ZoneOffset.UTC))
                 .build());
     }
 
@@ -96,6 +97,11 @@ public class TransactionService implements TopupUseCase, WithdrawUseCase, Transf
             debitOrThrow(source.getId(), amount);
             creditOrThrow(target.getId(), amount);
         } else {
+            // Fast-fail before taking a row lock on target when source is already known short.
+            // Atomic debit below still enforces balance >= amount under concurrency.
+            if (source.getBalance() != null && source.getBalance() < amount) {
+                throw new InsufficientBalanceException();
+            }
             creditOrThrow(target.getId(), amount);
             debitOrThrow(source.getId(), amount);
         }
@@ -107,7 +113,7 @@ public class TransactionService implements TopupUseCase, WithdrawUseCase, Transf
                 .targetWalletId(target.getId())
                 .amount(amount)
                 .description(command.getDescription())
-                .createdAt(LocalDateTime.now())
+                .createdAt(LocalDateTime.now(ZoneOffset.UTC))
                 .build());
     }
 
@@ -170,7 +176,9 @@ public class TransactionService implements TopupUseCase, WithdrawUseCase, Transf
 
     private RuntimeException creditFailure(Long walletId) {
         return loadWalletPort.loadById(walletId)
-                .<RuntimeException>map(w -> new WalletNotActiveException(w.getWalletNumber()))
+                .<RuntimeException>map(w -> "ACTIVE".equals(w.getStatus())
+                        ? new IllegalArgumentException("Wallet balance limit exceeded")
+                        : new WalletNotActiveException(w.getWalletNumber()))
                 .orElseGet(WalletNotFoundException::new);
     }
 }

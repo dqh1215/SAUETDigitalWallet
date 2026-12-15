@@ -33,6 +33,7 @@ import sa.uet.digitalwallet_system.domain.model.User;
 import sa.uet.digitalwallet_system.domain.model.Wallet;
 
 import java.nio.charset.StandardCharsets;
+import java.time.ZoneOffset;
 import java.time.LocalDateTime;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -98,7 +99,7 @@ class LinkBankEndpointTest {
     void validRequestReturns201AndLinksMaskedAccountToAuthenticatedWallet() throws Exception {
         stubWallet();
         stubSuccessfulSave();
-        LocalDateTime beforeRequest = LocalDateTime.now();
+        LocalDateTime beforeRequest = LocalDateTime.now(ZoneOffset.UTC);
 
         postJson(validRequest())
                 .andExpect(status().isCreated())
@@ -127,7 +128,7 @@ class LinkBankEndpointTest {
                 () -> assertEquals("ACTIVE", saved.getValue().getStatus()),
                 () -> assertNull(saved.getValue().getUnlinkedAt()),
                 () -> assertFalse(saved.getValue().getLinkedAt().isBefore(beforeRequest)),
-                () -> assertFalse(saved.getValue().getLinkedAt().isAfter(LocalDateTime.now()))
+                () -> assertFalse(saved.getValue().getLinkedAt().isAfter(LocalDateTime.now(ZoneOffset.UTC)))
         );
         verifyNoInteractions(loadLinkedBankPort);
     }
@@ -265,7 +266,7 @@ class LinkBankEndpointTest {
     void linksBankToExplicitUsdWallet() throws Exception {
         long usdWalletId = 11L;
         when(getWalletUseCase.getWallet(USER_ID, usdWalletId)).thenReturn(Wallet.builder()
-                .id(usdWalletId).userId(USER_ID).currency("USD").isDefault(false).build());
+                .id(usdWalletId).userId(USER_ID).currency("USD").isDefault(false).status("ACTIVE").build());
         stubSuccessfulSave();
 
         mockMvc.perform(post(ENDPOINT).param("walletId", String.valueOf(usdWalletId))
@@ -303,6 +304,30 @@ class LinkBankEndpointTest {
                 .andExpect(jsonPath("$.message").value("Invalid value for parameter: walletId"));
 
         verifyNoInteractions(getWalletUseCase, saveLinkedBankPort, loadLinkedBankPort);
+    }
+
+    @Test
+    void inactiveWalletReturns400WithoutSavingBankAccount() throws Exception {
+        when(getWalletUseCase.getWallet(USER_ID)).thenReturn(Wallet.builder()
+                .id(WALLET_ID).userId(USER_ID).walletNumber("WAL0000000010")
+                .balance(0L).status("FROZEN").build());
+
+        postJson(validRequest()).andExpect(status().isBadRequest());
+
+        verifyNoInteractions(saveLinkedBankPort, loadLinkedBankPort);
+    }
+
+    @Test
+    void shortAccountNumberIsStillMasked() throws Exception {
+        stubWallet();
+        stubSuccessfulSave();
+        Map<String, String> request = validRequest();
+        request.put("accountNumber", "1234");
+
+        postJson(request)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.accountNumberMasked").value("******"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("1234"))));
     }
 
     private ResultActions postJson(Map<String, String> request) throws Exception {

@@ -11,6 +11,7 @@ import sa.uet.digitalwallet_system.domain.exception.DuplicateIdempotencyKeyExcep
 import sa.uet.digitalwallet_system.domain.model.IdempotencyRecord;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Optional;
 
 @Component
@@ -28,7 +29,7 @@ public class IdempotencyPersistenceAdapter implements IdempotencyPort {
         entity.setUserId(userId);
         entity.setIdemKey(idemKey);
         entity.setRequestHash(requestHash);
-        entity.setCreatedAt(LocalDateTime.now());
+        entity.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
         entity.setExpiresAt(expiresAt);
         try {
             return mapper.toDomain(repository.saveAndFlush(entity));
@@ -53,6 +54,14 @@ public class IdempotencyPersistenceAdapter implements IdempotencyPort {
     @Override
     public int deleteExpired(LocalDateTime now) {
         return repository.deleteExpired(now);
+    }
+
+    @Override
+    public int deleteExpiredBatch(LocalDateTime now, int batchSize) {
+        if (batchSize < 1) {
+            throw new IllegalArgumentException("batchSize must be >= 1");
+        }
+        return repository.deleteExpiredBatch(now, batchSize);
     }
 
     private boolean isIdempotencyUniqueViolation(Throwable ex) {

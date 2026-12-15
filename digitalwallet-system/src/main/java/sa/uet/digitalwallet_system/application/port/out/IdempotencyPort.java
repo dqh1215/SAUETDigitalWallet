@@ -20,4 +20,7 @@ public interface IdempotencyPort {
 
     /** Xóa key đã hoàn thành (transaction_id NOT NULL) và expires_at < now. Trả số dòng xóa. */
     int deleteExpired(LocalDateTime now);
+
+    /** Xóa tối đa batchSize key đã hoàn thành và hết hạn. Trả số dòng xóa. */
+    int deleteExpiredBatch(LocalDateTime now, int batchSize);
 }

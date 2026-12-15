@@ -17,6 +17,7 @@ import sa.uet.digitalwallet_system.adapter.in.web.dto.response.ApiResponse;
 import sa.uet.digitalwallet_system.adapter.in.web.dto.response.ErrorResponse;
 import sa.uet.digitalwallet_system.adapter.in.web.dto.response.LinkedBankResponse;
 import sa.uet.digitalwallet_system.application.port.in.*;
+import sa.uet.digitalwallet_system.domain.exception.WalletNotActiveException;
 import sa.uet.digitalwallet_system.domain.model.LinkedBankAccount;
 import sa.uet.digitalwallet_system.domain.model.Wallet;
 
@@ -72,6 +73,7 @@ public class LinkedBankController {
         Wallet wallet = walletId == null
                 ? getWalletUseCase.getWallet(userId)
                 : getWalletUseCase.getWallet(userId, walletId);
+        requireActiveWallet(wallet);
 
         LinkBankCommand command = new LinkBankCommand(
                 wallet.getId(),
@@ -153,6 +155,7 @@ public class LinkedBankController {
         Wallet wallet = walletId == null
                 ? getWalletUseCase.getWallet(userId)
                 : getWalletUseCase.getWallet(userId, walletId);
+        requireActiveWallet(wallet);
 
         unlinkBankUseCase.unlink(id, wallet.getId());
 
@@ -162,5 +165,11 @@ public class LinkedBankController {
                         null
                 )
         );
+    }
+
+    private static void requireActiveWallet(Wallet wallet) {
+        if (!"ACTIVE".equals(wallet.getStatus())) {
+            throw new WalletNotActiveException(wallet.getWalletNumber());
+        }
     }
 }

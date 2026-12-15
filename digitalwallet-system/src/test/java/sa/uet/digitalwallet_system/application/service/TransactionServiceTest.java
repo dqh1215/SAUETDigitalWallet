@@ -6,6 +6,7 @@ import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import sa.uet.digitalwallet_system.application.port.in.TopupCommand;
 import sa.uet.digitalwallet_system.application.port.in.TransferCommand;
 import sa.uet.digitalwallet_system.application.port.in.WithdrawCommand;
 import sa.uet.digitalwallet_system.application.port.out.*;
@@ -20,6 +21,7 @@ import sa.uet.digitalwallet_system.domain.model.Wallet;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
@@ -95,6 +97,15 @@ class TransactionServiceTest {
     }
 
     @Test
+    void transferToLowerIdWalletWithInsufficientBalanceSkipsTargetLock() {
+        stubTransfer(wallet(20L, "ACTIVE").withBalance(50L), wallet(10L, "ACTIVE"));
+
+        assertThrows(InsufficientBalanceException.class,
+                () -> service.transfer(new TransferCommand(20L, "WAL10", 100L, null)));
+        verifyNoInteractions(walletBalancePort, saveTransactionPort);
+    }
+
+    @Test
     void failedDebitOnWalletFrozenMeanwhileReportsNotActive() {
         Wallet active = wallet(10L, "ACTIVE");
         when(loadWalletPort.loadById(10L))
@@ -118,6 +129,18 @@ class TransactionServiceTest {
 
         assertThrows(WalletNotFoundException.class,
                 () -> service.withdraw(new WithdrawCommand(10L, 501L, 100L, null)));
+    }
+
+    @Test
+    void failedCreditOnActiveWalletReportsBalanceLimitExceeded() {
+        when(loadWalletPort.loadById(10L)).thenReturn(Optional.of(wallet(10L, "ACTIVE")));
+        stubActiveBank();
+        when(walletBalancePort.credit(10L, 100L)).thenReturn(false);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> service.topup(new TopupCommand(10L, 501L, 100L, null)));
+        assertTrue(ex.getMessage().toLowerCase().contains("limit"));
+        verifyNoInteractions(saveTransactionPort);
     }
 
     @Test

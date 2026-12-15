@@ -1,16 +1,21 @@
 package sa.uet.digitalwallet_system.adapter.out.persistence;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import sa.uet.digitalwallet_system.adapter.out.persistence.entity.WalletJpaEntity;
 import sa.uet.digitalwallet_system.adapter.out.persistence.mapper.WalletMapper;
 import sa.uet.digitalwallet_system.adapter.out.persistence.repository.WalletRepository;
 import sa.uet.digitalwallet_system.application.port.out.LoadWalletPort;
 import sa.uet.digitalwallet_system.application.port.out.SaveWalletPort;
+import sa.uet.digitalwallet_system.domain.exception.DuplicateWalletCurrencyException;
+import sa.uet.digitalwallet_system.domain.exception.WalletNumberCollisionException;
 import sa.uet.digitalwallet_system.domain.model.Wallet;
 
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 @Component
 @RequiredArgsConstructor
@@ -77,10 +82,42 @@ public class WalletPersistenceAdapter
     public Wallet save(Wallet wallet) {
         WalletJpaEntity entity = walletMapper.toEntity(wallet);
 
-        WalletJpaEntity saved = wallet.getId() == null
-                ? walletRepository.saveAndFlush(entity)
-                : walletRepository.save(entity);
+        try {
+            WalletJpaEntity saved = wallet.getId() == null
+                    ? walletRepository.saveAndFlush(entity)
+                    : walletRepository.save(entity);
 
-        return walletMapper.toDomain(saved);
+            return walletMapper.toDomain(saved);
+        } catch (DataIntegrityViolationException ex) {
+            if (violatesUniqueKey(ex, "uq_wallets_user_currency")
+                    || violatesUniqueKey(ex, "uq_wallets_one_default")) {
+                throw new DuplicateWalletCurrencyException(wallet.getCurrency(), ex);
+            }
+            if (violatesUniqueKey(ex, "uq_wallets_number")) {
+                throw new WalletNumberCollisionException(wallet.getWalletNumber(), ex);
+            }
+            throw ex;
+        }
+    }
+
+    static boolean violatesUniqueKey(Throwable failure, String key) {
+        Pattern pattern = Pattern.compile(
+                "(?i)for key ['`\"](?:[\\w]+\\.)*"
+                        + Pattern.quote(key)
+                        + "['`\"]"
+        );
+
+        for (Throwable cause = failure;
+             cause != null;
+             cause = cause.getCause()) {
+
+            if (cause instanceof SQLException sql
+                    && sql.getErrorCode() == 1062
+                    && sql.getMessage() != null
+                    && pattern.matcher(sql.getMessage()).find()) {
+                return true;
+            }
+        }
+        return false;
     }
 }

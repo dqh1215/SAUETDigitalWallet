@@ -15,6 +15,7 @@ import sa.uet.digitalwallet_system.domain.exception.WalletNotFoundException;
 import sa.uet.digitalwallet_system.domain.model.Wallet;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 
@@ -87,7 +88,7 @@ public class WalletService implements
                 throw new DuplicateWalletCurrencyException(currency);
             }
 
-            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
 
             Wallet wallet = Wallet.builder()
                     .userId(userId)

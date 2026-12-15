@@ -6,6 +6,7 @@ import sa.uet.digitalwallet_system.adapter.out.persistence.repository.WalletBala
 import sa.uet.digitalwallet_system.application.port.out.WalletBalancePort;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 @Component
 @RequiredArgsConstructor
@@ -16,13 +17,14 @@ public class WalletBalanceAdapter implements WalletBalancePort {
     @Override
     public boolean debit(Long walletId, long amount) {
         requirePositive(amount);
-        return repository.debit(walletId, amount, LocalDateTime.now()) == 1;
+        return repository.debit(walletId, amount, LocalDateTime.now(ZoneOffset.UTC)) == 1;
     }
 
     @Override
     public boolean credit(Long walletId, long amount) {
         requirePositive(amount);
-        return repository.credit(walletId, amount, LocalDateTime.now()) == 1;
+        long maxAllowed = Long.MAX_VALUE - amount;
+        return repository.credit(walletId, amount, LocalDateTime.now(ZoneOffset.UTC), maxAllowed) == 1;
     }
 
     private void requirePositive(long amount) {

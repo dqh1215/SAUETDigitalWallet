@@ -20,6 +20,7 @@ public interface WalletBalanceRepository extends JpaRepository<WalletJpaEntity, 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE WalletJpaEntity w SET w.balance = w.balance + :amt, " +
            "w.version = w.version + 1, w.updatedAt = :now " +
-           "WHERE w.id = :id AND w.status = 'ACTIVE'")
-    int credit(@Param("id") Long id, @Param("amt") long amount, @Param("now") LocalDateTime now);
+           "WHERE w.id = :id AND w.status = 'ACTIVE' AND w.balance <= :maxAllowed")
+    int credit(@Param("id") Long id, @Param("amt") long amount,
+               @Param("now") LocalDateTime now, @Param("maxAllowed") long maxAllowed);
 }
