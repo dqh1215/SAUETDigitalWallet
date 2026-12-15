@@ -9,6 +9,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import sa.uet.digitalwallet_system.adapter.in.web.dto.response.ErrorResponse;
+import sa.uet.digitalwallet_system.domain.exception.WalletNumberCollisionException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -56,5 +57,12 @@ class GlobalExceptionHandlerTest {
                 new CannotAcquireLockException("Lock wait timeout exceeded"), request);
         assertEquals(409, res.getStatusCode().value());
         assertEquals("1", res.getHeaders().getFirst(HttpHeaders.RETRY_AFTER));
+    }
+
+    @Test
+    void walletNumberCollisionReturns409() {
+        var res = handler.handleWalletNumberCollision(
+                new WalletNumberCollisionException("123", null), request);
+        assertEquals(409, res.getStatusCode().value());
     }
 }

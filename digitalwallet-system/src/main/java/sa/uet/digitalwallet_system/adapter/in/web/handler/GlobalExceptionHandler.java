@@ -68,6 +68,11 @@ public class GlobalExceptionHandler {
         return buildErrorResponse(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI(), null);
     }
 
+    @ExceptionHandler(WalletNumberCollisionException.class)
+    public ResponseEntity<ErrorResponse> handleWalletNumberCollision(WalletNumberCollisionException ex, HttpServletRequest request) {
+        return buildErrorResponse(HttpStatus.CONFLICT, "Could not allocate a unique wallet number. Please try again.", request.getRequestURI(), null);
+    }
+
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<ErrorResponse> handleInvalidCredentials(InvalidCredentialsException ex, HttpServletRequest request) {
         return buildErrorResponse(HttpStatus.UNAUTHORIZED, ex.getMessage(), request.getRequestURI(), null);

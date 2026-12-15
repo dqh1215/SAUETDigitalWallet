@@ -7,7 +7,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -24,10 +23,10 @@ import sa.uet.digitalwallet_system.application.port.out.SaveWalletPort;
 import sa.uet.digitalwallet_system.application.service.WalletCreationRetry;
 import sa.uet.digitalwallet_system.application.service.WalletNumberGenerator;
 import sa.uet.digitalwallet_system.application.service.WalletService;
+import sa.uet.digitalwallet_system.domain.exception.DuplicateWalletCurrencyException;
 import sa.uet.digitalwallet_system.domain.model.User;
 import sa.uet.digitalwallet_system.domain.model.Wallet;
 
-import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 
@@ -138,9 +137,7 @@ class WalletEndpointTest {
     @Test
     void returns409WhenTheDatabaseRejectsAnInsertForTheSameCurrency() throws Exception {
         stubDefaultWalletAndTransaction();
-        when(saveWalletPort.save(any())).thenThrow(new DataIntegrityViolationException("Insert failed",
-                new SQLException("Duplicate entry '99-USD' for key 'wallets.uq_wallets_user_currency'",
-                        "23000", 1062)));
+        when(saveWalletPort.save(any())).thenThrow(new DuplicateWalletCurrencyException("USD"));
 
         mvc.perform(post(ENDPOINT).header("Authorization", tokenFor(USER_ID))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"currency\":\"USD\"}"))
