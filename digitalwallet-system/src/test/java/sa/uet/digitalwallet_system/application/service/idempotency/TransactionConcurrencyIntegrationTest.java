@@ -177,6 +177,54 @@ class TransactionConcurrencyIntegrationTest {
         assertEquals(10_000L, balance(a.walletId));
     }
 
+    @Test
+    void twoConcurrentTransfersAboveBalanceOnlyOneSucceeds() throws Exception {
+        Account a = newAccount(100);
+        Account b = newAccount(0);
+        Account c = newAccount(0);
+        String numberB = walletNumber(b.walletId);
+        String numberC = walletNumber(c.walletId);
+
+        List<Object> outcomes = runConcurrently(2, i -> () -> useCase.transfer(a.userId,
+                UUID.randomUUID().toString(),
+                new TransferCommand(a.walletId, i == 0 ? numberB : numberC, 60L, null)));
+
+        assertEquals(1, count(outcomes, IdempotentResult.class), "failures: " + failures(outcomes));
+        assertEquals(1, count(outcomes, InsufficientBalanceException.class));
+        assertEquals(40L, balance(a.walletId));
+        assertEquals(60L, balance(b.walletId) + balance(c.walletId));
+        assertEquals(1, ledgerRows(a.walletId));
+    }
+
+    @Test
+    void concurrentTopupAndWithdrawPreserveBalanceAndLedger() throws Exception {
+        Account a = newAccount(500);
+
+        List<Object> outcomes = runConcurrently(20, i -> () -> i % 2 == 0
+                ? useCase.topup(a.userId, UUID.randomUUID().toString(),
+                        new TopupCommand(a.walletId, a.bankId, 100L, null))
+                : useCase.withdraw(a.userId, UUID.randomUUID().toString(),
+                        new WithdrawCommand(a.walletId, a.bankId, 100L, null)));
+
+        long topupOk = outcomes.stream()
+                .filter(IdempotentResult.class::isInstance)
+                .map(IdempotentResult.class::cast)
+                .filter(r -> "TOPUP".equals(r.transaction().getType()))
+                .count();
+        long withdrawOk = outcomes.stream()
+                .filter(IdempotentResult.class::isInstance)
+                .map(IdempotentResult.class::cast)
+                .filter(r -> "WITHDRAW".equals(r.transaction().getType()))
+                .count();
+        long insufficient = count(outcomes, InsufficientBalanceException.class);
+
+        assertEquals(10, topupOk, "failures: " + failures(outcomes));
+        assertEquals(10, withdrawOk + insufficient, "unexpected outcomes: " + failures(outcomes));
+        assertEquals(500L + 100L * topupOk - 100L * withdrawOk, balance(a.walletId));
+        assertTrue(balance(a.walletId) >= 0);
+        assertEquals((int) (topupOk + withdrawOk), ledgerRows(a.walletId));
+    }
+
     // ---------- currencies ----------
 
     @Test
