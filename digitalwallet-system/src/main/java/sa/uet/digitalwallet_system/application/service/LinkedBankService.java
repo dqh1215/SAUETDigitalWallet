@@ -69,11 +69,18 @@ public class LinkedBankService implements LinkBankUseCase, GetLinkedBanksUseCase
     }
 
     private String maskAccountNumber(String accountNumber) {
-        if (accountNumber == null || accountNumber.length() <= 4) {
-            return accountNumber;
+        if (accountNumber == null) {
+            return null;
+        }
+        String trimmed = accountNumber.trim();
+        if (trimmed.isEmpty()) {
+            return trimmed;
+        }
+        if (trimmed.length() <= 4) {
+            return "******";
         }
         int visibleChars = 4;
-        String suffix = accountNumber.substring(accountNumber.length() - visibleChars);
+        String suffix = trimmed.substring(trimmed.length() - visibleChars);
         return "******" + suffix;
     }
 }
