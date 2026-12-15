@@ -18,6 +18,12 @@ Tiến trình cơ bản sẽ như sau:
 Version note:
     1. Phiên bản hiện tại đang chạy SUT và Test trên cùng một instance (cùng 1 máy), nên có thể xảy ra hiện tượng phần mềm Test chặn tài nguyên của SUT. Việc này thường không dẫn tới kịch bản DDOS, mà sẽ dẫn tới cả 2 hệ thống hoạt động cầm chừng, không theo kịch bản.
 
+Thay đổi cho Pha 2 (đã kiểm tra bằng profile `smoke` với backend Pha 2: 871 request, 0 failure, 0 violation):
+    1. **Schema từ migration**: `10_mysql.sh` (DB trống) và `90_reset_db.sh` chạy 4 file trong `digitalwallet-database/` theo thứ tự (`MIGRATIONS` trong `_common.sh`); SUT chạy `ddl-auto=validate`. Gặp DB còn schema Pha 1 thì `10_mysql.sh` dừng và yêu cầu chạy `90_reset_db.sh`.
+    2. **Idempotency-Key**: `api.js` gửi một UUID mới cho mỗi lệnh `topUp`/`transfer`/`withdraw` (sinh bằng `k6/crypto`, không dùng `Random` có seed nên chuỗi quyết định MDP giữ nguyên như Pha 1). Muốn mô phỏng client gửi lại, truyền key cũ ở tham số cuối; kết quả trả về có `replayed`.
+    3. **Cột `state`** trong log của `topUp`/`transfer`/`withdraw` trước đây luôn rỗng do `api.js` bỏ qua tham số; nay đã được ghi.
+    4. **Repo mặc định** (`SUT_REPO`, notebook) là fork của nhóm Pha 2, nhánh mặc định. `30_start_app.sh` tự sinh `APP_JWT_SECRET` nếu chưa đặt.
+
 ## 3. Folder structure
 
 Hệ thống mock test được tổ chức như sau:

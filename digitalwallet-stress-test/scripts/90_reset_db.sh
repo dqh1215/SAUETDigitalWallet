@@ -23,5 +23,7 @@ GRANT ALL PRIVILEGES ON ${DB_NAME}.* TO '${DB_USER}'@'127.0.0.1';
 FLUSH PRIVILEGES;
 SQL
 
+apply_migrations
+
 log "DB reset OK"
 mysql -u"$MYSQL_ROOT_USER" -e "SHOW DATABASES;"
