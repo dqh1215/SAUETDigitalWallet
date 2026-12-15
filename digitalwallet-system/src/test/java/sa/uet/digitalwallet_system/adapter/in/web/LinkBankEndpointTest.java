@@ -33,6 +33,7 @@ import sa.uet.digitalwallet_system.domain.model.User;
 import sa.uet.digitalwallet_system.domain.model.Wallet;
 
 import java.nio.charset.StandardCharsets;
+import java.time.ZoneOffset;
 import java.time.LocalDateTime;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -98,7 +99,7 @@ class LinkBankEndpointTest {
     void validRequestReturns201AndLinksMaskedAccountToAuthenticatedWallet() throws Exception {
         stubWallet();
         stubSuccessfulSave();
-        LocalDateTime beforeRequest = LocalDateTime.now();
+        LocalDateTime beforeRequest = LocalDateTime.now(ZoneOffset.UTC);
 
         postJson(validRequest())
                 .andExpect(status().isCreated())
@@ -127,7 +128,7 @@ class LinkBankEndpointTest {
                 () -> assertEquals("ACTIVE", saved.getValue().getStatus()),
                 () -> assertNull(saved.getValue().getUnlinkedAt()),
                 () -> assertFalse(saved.getValue().getLinkedAt().isBefore(beforeRequest)),
-                () -> assertFalse(saved.getValue().getLinkedAt().isAfter(LocalDateTime.now()))
+                () -> assertFalse(saved.getValue().getLinkedAt().isAfter(LocalDateTime.now(ZoneOffset.UTC)))
         );
         verifyNoInteractions(loadLinkedBankPort);
     }

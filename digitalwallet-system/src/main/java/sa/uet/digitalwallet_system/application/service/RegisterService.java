@@ -10,6 +10,7 @@ import sa.uet.digitalwallet_system.domain.model.User;
 import sa.uet.digitalwallet_system.domain.model.Wallet;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 @Service
 @RequiredArgsConstructor
@@ -43,7 +44,7 @@ public class RegisterService implements RegisterUseCase {
             throw new DuplicateUserException("email");
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
 
         User user = User.builder()
                 .username(command.getUsername())

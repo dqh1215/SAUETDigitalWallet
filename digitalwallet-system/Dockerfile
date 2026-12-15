@@ -40,4 +40,5 @@ ENTRYPOINT ["java", \
     "-XX:+UseG1GC", \
     "-XX:+OptimizeStringConcat", \
     "-Djava.security.egd=file:/dev/./urandom", \
+    "-Duser.timezone=UTC", \
     "-jar", "app.jar"]
