@@ -97,6 +97,11 @@ public class TransactionService implements TopupUseCase, WithdrawUseCase, Transf
             debitOrThrow(source.getId(), amount);
             creditOrThrow(target.getId(), amount);
         } else {
+            // Fast-fail before taking a row lock on target when source is already known short.
+            // Atomic debit below still enforces balance >= amount under concurrency.
+            if (source.getBalance() != null && source.getBalance() < amount) {
+                throw new InsufficientBalanceException();
+            }
             creditOrThrow(target.getId(), amount);
             debitOrThrow(source.getId(), amount);
         }
