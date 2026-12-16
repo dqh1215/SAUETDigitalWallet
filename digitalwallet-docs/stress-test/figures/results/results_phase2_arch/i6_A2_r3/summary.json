@@ -1,0 +1,961 @@
+{
+  "total_requests": 553475,
+  "duration_sec": 1801.0,
+  "throughput_rps": 307.315,
+  "success": 553026,
+  "failure": 417,
+  "violation": 32,
+  "success_rate": 0.9991887619133656,
+  "failure_rate": 0.0007534215637562673,
+  "violation_rate": 5.781652287817878e-05,
+  "conflict_409": 0,
+  "transient_mismatch": 0,
+  "duplicate_charged": 0,
+  "double_spend": 0,
+  "latency_ms": {
+    "count": 553443,
+    "avg": 1043.188,
+    "p50": 843.05,
+    "p95": 2885.969,
+    "p99": 4103.149,
+    "max": 8593.92
+  },
+  "latency_by_request": {
+    "linkBank": {
+      "count": 4700,
+      "avg": 145.232,
+      "p50": 30.68,
+      "p95": 759.528,
+      "p99": 2535.95,
+      "max": 5247.73
+    },
+    "login": {
+      "count": 3525,
+      "avg": 850.842,
+      "p50": 602.47,
+      "p95": 2520.934,
+      "p99": 3417.493,
+      "max": 6455.92
+    },
+    "register": {
+      "count": 632,
+      "avg": 242.889,
+      "p50": 133.035,
+      "p95": 642.286,
+      "p99": 2649.069,
+      "max": 5667.59
+    },
+    "topUp": {
+      "count": 146938,
+      "avg": 1090.013,
+      "p50": 894.195,
+      "p95": 2958.326,
+      "p99": 4187.463,
+      "max": 8330.92
+    },
+    "transfer": {
+      "count": 173211,
+      "avg": 1108.326,
+      "p50": 914.29,
+      "p95": 2974.84,
+      "p99": 4254.724,
+      "max": 8593.92
+    },
+    "viewAccounts": {
+      "count": 47703,
+      "avg": 983.62,
+      "p50": 779.82,
+      "p95": 2788.512,
+      "p99": 3994.839,
+      "max": 6959.93
+    },
+    "viewBalance": {
+      "count": 79302,
+      "avg": 887.79,
+      "p50": 697.575,
+      "p95": 2489.681,
+      "p99": 3615.278,
+      "max": 5697.29
+    },
+    "viewHistory": {
+      "count": 31785,
+      "avg": 994.753,
+      "p50": 794.51,
+      "p95": 2815.466,
+      "p99": 4044.03,
+      "max": 7485.83
+    },
+    "withdraw": {
+      "count": 65647,
+      "avg": 1103.289,
+      "p50": 907.9,
+      "p95": 2980.153,
+      "p99": 4227.826,
+      "max": 8491.79
+    }
+  },
+  "by_request": {
+    "register": {
+      "success": 632
+    },
+    "login": {
+      "success": 3524,
+      "failure": 1
+    },
+    "linkBank": {
+      "success": 4700
+    },
+    "viewBalance": {
+      "success": 79257,
+      "failure": 45
+    },
+    "viewAccounts": {
+      "success": 47667,
+      "failure": 36
+    },
+    "topUp": {
+      "success": 146802,
+      "failure": 136
+    },
+    "transfer": {
+      "success": 173069,
+      "failure": 142
+    },
+    "viewHistory": {
+      "success": 31773,
+      "failure": 12
+    },
+    "withdraw": {
+      "success": 65602,
+      "failure": 45
+    },
+    "balance_check": {
+      "violation": 32
+    }
+  },
+  "failures": [
+    {
+      "ts": 1797448994.0,
+      "state": "transaction",
+      "request": "topUp",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5068.26,
+      "detail": "{\"timestamp\":\"2026-12-16T19:23:14.596611065\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/topup\"}"
+    },
+    {
+      "ts": 1797448997.0,
+      "state": "transaction",
+      "request": "topUp",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5360.24,
+      "detail": "{\"timestamp\":\"2026-12-16T19:23:17.50875411\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/topup\"}"
+    },
+    {
+      "ts": 1797448999.0,
+      "state": "transaction",
+      "request": "withdraw",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5225.02,
+      "detail": "{\"timestamp\":\"2026-12-16T19:23:19.459009122\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/withdraw\"}"
+    },
+    {
+      "ts": 1797449000.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5082.45,
+      "detail": "{\"timestamp\":\"2026-12-16T19:23:20.92670083\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449006.0,
+      "state": "confirmation",
+      "request": "viewHistory",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5017.59,
+      "detail": "{\"timestamp\":\"2026-12-16T19:23:26.312728138\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions\"}"
+    },
+    {
+      "ts": 1797449007.0,
+      "state": "transaction",
+      "request": "topUp",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5015.38,
+      "detail": "{\"timestamp\":\"2026-12-16T19:23:27.434943093\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/topup\"}"
+    },
+    {
+      "ts": 1797449022.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5043.22,
+      "detail": "{\"timestamp\":\"2026-12-16T19:23:42.385570225\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449034.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5030.38,
+      "detail": "{\"timestamp\":\"2026-12-16T19:23:54.506024445\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449035.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5060.98,
+      "detail": "{\"timestamp\":\"2026-12-16T19:23:55.500693852\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449036.0,
+      "state": "confirmation",
+      "request": "viewBalance",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5167.32,
+      "detail": "{\"timestamp\":\"2026-12-16T19:23:56.254801389\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/wallets/me\"}"
+    },
+    {
+      "ts": 1797449071.0,
+      "state": "confirmation",
+      "request": "viewBalance",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5022.17,
+      "detail": "{\"timestamp\":\"2026-12-16T19:24:31.194166639\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/wallets/me\"}"
+    },
+    {
+      "ts": 1797449071.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "400",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5019.45,
+      "detail": "{\"timestamp\":\"2026-12-16T19:24:31.892570474\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449075.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5029.11,
+      "detail": "{\"timestamp\":\"2026-12-16T19:24:35.080064522\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449086.0,
+      "state": "transaction",
+      "request": "topUp",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5025.89,
+      "detail": "{\"timestamp\":\"2026-12-16T19:24:46.619696588\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/topup\"}"
+    },
+    {
+      "ts": 1797449088.0,
+      "state": "confirmation",
+      "request": "viewBalance",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5086.83,
+      "detail": "{\"timestamp\":\"2026-12-16T19:24:48.347465973\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/wallets/me\"}"
+    },
+    {
+      "ts": 1797449088.0,
+      "state": "transaction",
+      "request": "withdraw",
+      "expected": "400",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5023.72,
+      "detail": "{\"timestamp\":\"2026-12-16T19:24:48.526035257\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/withdraw\"}"
+    },
+    {
+      "ts": 1797449090.0,
+      "state": "confirmation",
+      "request": "viewBalance",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5068.13,
+      "detail": "{\"timestamp\":\"2026-12-16T19:24:49.964676662\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/wallets/me\"}"
+    },
+    {
+      "ts": 1797449117.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5025.04,
+      "detail": "{\"timestamp\":\"2026-12-16T19:25:17.148958794\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449117.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 6009.6,
+      "detail": "{\"timestamp\":\"2026-12-16T19:25:17.48293283\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449118.0,
+      "state": "transaction",
+      "request": "topUp",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5035.18,
+      "detail": "{\"timestamp\":\"2026-12-16T19:25:18.229982877\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/topup\"}"
+    },
+    {
+      "ts": 1797449132.0,
+      "state": "transaction",
+      "request": "topUp",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5030.72,
+      "detail": "{\"timestamp\":\"2026-12-16T19:25:32.488395155\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/topup\"}"
+    },
+    {
+      "ts": 1797449134.0,
+      "state": "transaction",
+      "request": "topUp",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5309.03,
+      "detail": "{\"timestamp\":\"2026-12-16T19:25:34.856035447\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/topup\"}"
+    },
+    {
+      "ts": 1797449139.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5078.81,
+      "detail": "{\"timestamp\":\"2026-12-16T19:25:39.582610274\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449146.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5054.73,
+      "detail": "{\"timestamp\":\"2026-12-16T19:25:46.272450406\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449148.0,
+      "state": "transaction",
+      "request": "topUp",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5039.28,
+      "detail": "{\"timestamp\":\"2026-12-16T19:25:48.078805021\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/topup\"}"
+    },
+    {
+      "ts": 1797449156.0,
+      "state": "transaction",
+      "request": "withdraw",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5211.6,
+      "detail": "{\"timestamp\":\"2026-12-16T19:25:56.284832849\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/withdraw\"}"
+    },
+    {
+      "ts": 1797449158.0,
+      "state": "confirmation",
+      "request": "viewAccounts",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5178.69,
+      "detail": "{\"timestamp\":\"2026-12-16T19:25:58.949890206\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/linked-banks\"}"
+    },
+    {
+      "ts": 1797449159.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5077.41,
+      "detail": "{\"timestamp\":\"2026-12-16T19:25:59.38192816\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449159.0,
+      "state": "confirmation",
+      "request": "viewBalance",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5167.12,
+      "detail": "{\"timestamp\":\"2026-12-16T19:25:59.981661751\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/wallets/me\"}"
+    },
+    {
+      "ts": 1797449160.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5190.23,
+      "detail": "{\"timestamp\":\"2026-12-16T19:26:00.394633905\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449160.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5113.42,
+      "detail": "{\"timestamp\":\"2026-12-16T19:26:00.453799835\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449161.0,
+      "state": "transaction",
+      "request": "topUp",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5142.95,
+      "detail": "{\"timestamp\":\"2026-12-16T19:26:01.8851988\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/topup\"}"
+    },
+    {
+      "ts": 1797449162.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5262.7,
+      "detail": "{\"timestamp\":\"2026-12-16T19:26:02.890882443\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449173.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5043.48,
+      "detail": "{\"timestamp\":\"2026-12-16T19:26:13.182207802\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449174.0,
+      "state": "transaction",
+      "request": "topUp",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5108.72,
+      "detail": "{\"timestamp\":\"2026-12-16T19:26:14.692994462\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/topup\"}"
+    },
+    {
+      "ts": 1797449174.0,
+      "state": "transaction",
+      "request": "topUp",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5121.38,
+      "detail": "{\"timestamp\":\"2026-12-16T19:26:14.908247329\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/topup\"}"
+    },
+    {
+      "ts": 1797449177.0,
+      "state": "confirmation",
+      "request": "viewBalance",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5486.28,
+      "detail": "{\"timestamp\":\"2026-12-16T19:26:17.268294419\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/wallets/me\"}"
+    },
+    {
+      "ts": 1797449197.0,
+      "state": "transaction",
+      "request": "withdraw",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5073.89,
+      "detail": "{\"timestamp\":\"2026-12-16T19:26:37.572482626\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/withdraw\"}"
+    },
+    {
+      "ts": 1797449204.0,
+      "state": "transaction",
+      "request": "topUp",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5063.7,
+      "detail": "{\"timestamp\":\"2026-12-16T19:26:44.146634607\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/topup\"}"
+    },
+    {
+      "ts": 1797449204.0,
+      "state": "transaction",
+      "request": "withdraw",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5101.6,
+      "detail": "{\"timestamp\":\"2026-12-16T19:26:44.331915268\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/withdraw\"}"
+    },
+    {
+      "ts": 1797449216.0,
+      "state": "confirmation",
+      "request": "viewHistory",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5200.86,
+      "detail": "{\"timestamp\":\"2026-12-16T19:26:56.341508509\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions\"}"
+    },
+    {
+      "ts": 1797449217.0,
+      "state": "transaction",
+      "request": "topUp",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5041.59,
+      "detail": "{\"timestamp\":\"2026-12-16T19:26:57.405906394\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/topup\"}"
+    },
+    {
+      "ts": 1797449220.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "400",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5030.98,
+      "detail": "{\"timestamp\":\"2026-12-16T19:27:00.128550774\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449221.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5065.11,
+      "detail": "{\"timestamp\":\"2026-12-16T19:27:01.333115305\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449221.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5032.42,
+      "detail": "{\"timestamp\":\"2026-12-16T19:27:01.720814799\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449221.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "400",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5100.96,
+      "detail": "{\"timestamp\":\"2026-12-16T19:27:01.92152917\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449233.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5164.49,
+      "detail": "{\"timestamp\":\"2026-12-16T19:27:13.525985414\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449236.0,
+      "state": "confirmation",
+      "request": "viewBalance",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5111.88,
+      "detail": "{\"timestamp\":\"2026-12-16T19:27:16.502961184\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/wallets/me\"}"
+    },
+    {
+      "ts": 1797449237.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5249.29,
+      "detail": "{\"timestamp\":\"2026-12-16T19:27:17.11236261\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797449237.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "503",
+      "label": "failure",
+      "duration_ms": 5128.07,
+      "detail": "{\"timestamp\":\"2026-12-16T19:27:17.530939513\",\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Service temporarily overloaded. Please try again.\",\"path\":\"/api/v1/transactions/transfer\"}"
+    }
+  ],
+  "violations": [
+    {
+      "ts": 1797449556.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=63009 server=92577"
+    },
+    {
+      "ts": 1797449556.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=14825 server=20072"
+    },
+    {
+      "ts": 1797449557.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=127062 server=91567"
+    },
+    {
+      "ts": 1797449557.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=282948 server=251199"
+    },
+    {
+      "ts": 1797449557.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=81693 server=176864"
+    },
+    {
+      "ts": 1797449557.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=73016 server=3561"
+    },
+    {
+      "ts": 1797449557.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=23103 server=40879"
+    },
+    {
+      "ts": 1797449558.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=11688 server=29422"
+    },
+    {
+      "ts": 1797449558.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=79395 server=74512"
+    },
+    {
+      "ts": 1797449558.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=67741 server=32261"
+    },
+    {
+      "ts": 1797449558.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=99527 server=2506"
+    },
+    {
+      "ts": 1797449559.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=216017 server=140519"
+    },
+    {
+      "ts": 1797449559.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=37046 server=105934"
+    },
+    {
+      "ts": 1797449559.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=215603 server=151474"
+    },
+    {
+      "ts": 1797449559.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=589993 server=571182"
+    },
+    {
+      "ts": 1797449559.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=16890 server=61449"
+    },
+    {
+      "ts": 1797449559.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=97494 server=73498"
+    },
+    {
+      "ts": 1797449559.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=54710 server=9478"
+    },
+    {
+      "ts": 1797449559.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=67938 server=86749"
+    },
+    {
+      "ts": 1797449560.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=381472 server=362801"
+    },
+    {
+      "ts": 1797449560.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=5010 server=12705"
+    },
+    {
+      "ts": 1797449560.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=157749 server=78991"
+    },
+    {
+      "ts": 1797449560.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=50170 server=607"
+    },
+    {
+      "ts": 1797449560.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=122435 server=80379"
+    },
+    {
+      "ts": 1797449560.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=79081 server=92277"
+    },
+    {
+      "ts": 1797449561.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=137618 server=123674"
+    },
+    {
+      "ts": 1797449561.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=132644 server=111766"
+    },
+    {
+      "ts": 1797449561.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=74864 server=78163"
+    },
+    {
+      "ts": 1797449561.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=37804 server=80414"
+    },
+    {
+      "ts": 1797449562.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=56452 server=10412"
+    },
+    {
+      "ts": 1797449562.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=1564 server=16769"
+    },
+    {
+      "ts": 1797449564.0,
+      "state": "confirmation",
+      "request": "balance_check",
+      "expected": "match",
+      "actual": "mismatch",
+      "label": "violation",
+      "duration_ms": null,
+      "detail": "client=487 server=7820"
+    }
+  ],
+  "v2_samples": {}
+}

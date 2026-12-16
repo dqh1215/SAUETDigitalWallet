@@ -68,21 +68,19 @@ sequenceDiagram
 | k6 `smoke` `v2` qua nginx, cache bật | **973/973 check**, 0 vi phạm số dư; Redis `keyspace_hits` 6.084 / `misses` 1.563 (khoảng **80% hit**, số liệu thô của Redis gồm cả các lần đọc khóa `gen`) |
 | Test `RedisReadCacheTest` | 5/5 đạt, gồm bài race |
 
-### Dưới tải (chờ load test)
+### Dưới tải *(đo trên Kaggle CPU, 2 instance sau nginx, 2 lượt xen kẽ `B1↔B2` lấy trung vị, `SEED=42`)*
 
 | Bài `load` `v2` | Tắt cache | Bật cache |
 | --- | ---: | ---: |
-| p95 `viewBalance` (`GET /wallets/me`) (ms) | ⏳ | ⏳ |
-| p95 `viewAccounts` (`GET /wallets`) (ms) | ⏳ | ⏳ |
-| p95 toàn bộ request (ms) | ⏳ | ⏳ |
-| Số truy vấn MySQL / request (`Questions`) | ⏳ | ⏳ |
-| Tỉ lệ cache hit | — | ⏳ |
-| CPU MySQL trung bình | ⏳ | ⏳ |
-| `duplicate_charged` / `double_spend` / `invariant_violation` | ⏳ (kỳ vọng 0) | ⏳ (kỳ vọng 0) |
+| p95 `viewBalance` (`GET /wallets/me`) (ms) | 7,60 | 11,96 |
+| p95 `viewAccounts` (`GET /wallets`) (ms) | 10,76 | 19,42 |
+| p95 toàn bộ request (ms) | 45,22 | 49,23 |
+| Số truy vấn MySQL / request (`Questions`) | 13,09 | **12,64** *(-3,4%)* |
+| Tỉ lệ cache hit | — | **78,72%** |
+| CPU MySQL trung bình *(CPU app)* | 38,38% *(82,11%)* | 38,46% *(99,54%)* |
+| `duplicate_charged` / `double_spend` / `invariant_violation` | **0 / 0 / 0** | **0 / 0 / 0** |
 
-**Nhận xét:** ⏳ *(Gợi ý cách đọc:*
-- *Cache làm giảm số truy vấn MySQL cho nhóm đọc; độ trễ đọc giảm rõ nhất khi MySQL đang bận.*
-- *Nếu CPU toàn máy đã bão hòa, Redis chạy cùng máy cũng tốn CPU, nên p95 tổng có thể không giảm. Khi đó lợi ích nằm ở chỗ MySQL bớt tải.)*
+**Nhận xét:** Ở tải `load` (`~107 RPS`), MySQL chưa bão hòa (`CPU ~38%`) và dữ liệu nóng nằm gọn trong InnoDB buffer pool nên đọc trực tiếp từ MySQL đã rất nhanh; bật Redis cache đạt **78,72% hit rate**, giảm `Questions/req` (`13,09 → 12,64`) và giữ **0** sai lệch số dư trên cả 2 lượt lặp, nhưng chi phí 2 round-trip Redis (`gen` + payload) + JSON serialize trên cùng máy làm `p95` đọc tăng nhẹ (`7,60 → 11,96 ms` và `10,76 → 19,42 ms`). Dữ liệu thô: [results_phase2_arch](../stress-test/figures/results/results_phase2_arch/i8_summary.json).
 
 ## 4. Đánh đổi và hạn chế
 

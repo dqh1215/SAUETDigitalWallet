@@ -49,17 +49,19 @@ Kết quả kiểm chứng:
 | Redis chạy lại | Lettuce tự kết nối lại, giới hạn hoạt động trở lại |
 | Client tôn trọng `Retry-After` (200 vòng nạp/rút rồi đọc số dư liên tục) | 12–14 lần nhận `429`, gửi lại sau 1 s, không mất request nào |
 
-### Dưới tải (chờ load test)
+### Dưới tải *(đo trên Kaggle CPU, 2 instance sau nginx, 2 lượt xen kẽ `C1↔C2` lấy trung vị, `SEED=42`)*
 
 | Bài | Tắt rate limit | Bật rate limit |
 | --- | ---: | ---: |
-| Load `v1`, không có kẻ lạm dụng: p95 (ms) / RPS | ⏳ | ⏳ |
-| Load `v1`, không có kẻ lạm dụng: số `429` | 0 | ⏳ (kỳ vọng 0) |
-| Có 1 user gửi 150 req/s: p50 / p95 / p99 của user bình thường | ⏳ | ⏳ |
-| Có 1 user gửi 150 req/s: request của kẻ lạm dụng được xử lý | ⏳ (≈150/s) | ⏳ (≈20/s) |
-| Có 1 user gửi 150 req/s: số `429` | 0 | ⏳ |
+| Load `v1`, không có kẻ lạm dụng: p95 (ms) / RPS | 47,39 ms / 92,02 RPS | 49,48 ms / 92,11 RPS |
+| Load `v1`, không có kẻ lạm dụng: số `429` | 0 | **0** |
+| Có 1 user gửi 150 req/s: p50 / p95 / p99 của user bình thường | 24,12 / 62,45 / 159,11 ms | **24,36 / 57,01 / 143,10 ms** |
+| Có 1 user gửi 150 req/s: request của kẻ lạm dụng được xử lý | 45.001 **(150,00 req/s)** | **6.018 (20,06 req/s)** |
+| Có 1 user gửi 150 req/s: số `429` | 0 | **38.984** *(86,6% bị chặn)* |
 
-**Nhận xét:** ⏳
+**Nhận xét:**
+- **Chi phí rất thấp khi tải sạch:** Bật Redis rate limit chỉ làm p95 tăng **+2,1 ms** (`47,39 → 49,48 ms`), RPS giữ nguyên (`92,0 → 92,1`), và **0** request bình thường bị `429`.
+- **Bảo vệ hiệu quả khi bị lạm dụng (`150 req/s` trong 5 phút):** Bộ đếm dùng chung trên Redis chặn chặt user lạm dụng về đúng **20,06 req/s** (`38.984` lỗi `429`), giúp **p95 của user bình thường giảm 8,7%** (`62,45 → 57,01 ms`), **p99 giảm 10,1%** (`159,11 → 143,10 ms`), đồng thời giảm CPU app (`108,4% → 98,3%`), CPU MySQL (`39,3% → 34,3%`) và truy vấn MySQL (`16,85 → 13,32` query/req). Dữ liệu thô: [results_phase2_arch](../stress-test/figures/results/results_phase2_arch/i7_summary.json).
 
 ## 4. Đánh đổi và hạn chế
 

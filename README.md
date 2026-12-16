@@ -302,8 +302,8 @@ Các bài stress test Pha 2 chạy trên **Kaggle CPU**, dùng cùng kịch bả
 | **I3** | Phân trang keyset & index | Lịch sử 20.000 GD: **52 ms → 0,44 ms** | [i3-history-pagination.md](digitalwallet-docs/phase2/i3-history-pagination.md) |
 | **I4** | Nhiều ví VND/USD | 1.300 ví, 359.511 GD: **0** lệch sổ cái | [i4-multi-wallet.md](digitalwallet-docs/phase2/i4-multi-wallet.md) |
 | **I5** | Xử lý lỗi & bảo mật | Ca lỗi baseline: **5 → 0**; **280/280** test | [i5-reliability-security.md](digitalwallet-docs/phase2/i5-reliability-security.md) |
-| **I6** | nginx + 2 instance | Tắt 1 instance: **20/20** request vẫn thành công; thông lượng: ⏳ | [i6-horizontal-scaling.md](digitalwallet-docs/phase2/i6-horizontal-scaling.md) |
-| **I7** | Rate limiting (Redis) | 60 request dồn từ 1 user: **20 qua, 40 bị `429`**; p95 user thường: ⏳ | [i7-rate-limiting.md](digitalwallet-docs/phase2/i7-rate-limiting.md) |
-| **I8** | Redis cache-aside | **0** lần đọc ra số dư cũ; p95 đọc: ⏳ | [i8-read-cache.md](digitalwallet-docs/phase2/i8-read-cache.md) |
+| **I6** | nginx + 2 instance | Failover tắt 1 instance 2 phút: **0%** lỗi (`p95 = 48,6 ms`); stress 1 vs 2 inst trên 1 máy: `311,4` vs `307,1` RPS | [i6-horizontal-scaling.md](digitalwallet-docs/phase2/i6-horizontal-scaling.md) |
+| **I7** | Rate limiting (Redis) | Kẻ lạm dụng 150 req/s bị chặn về **20,1 req/s** (**38.984** `429`); p95 user thường **62,5 → 57,0 ms** | [i7-rate-limiting.md](digitalwallet-docs/phase2/i7-rate-limiting.md) |
+| **I8** | Redis cache-aside | **0** lần đọc số dư cũ, cache hit **78,7%**, MySQL **13,09 → 12,64** query/req *(p95 đọc tăng 7,6 → 12,0 ms khi DB chưa nghẽn)* | [i8-read-cache.md](digitalwallet-docs/phase2/i8-read-cache.md) |
 
 > Báo cáo kiểm thử tải Pha 1 (baseline, 315.555 request trong 30 phút, 1.119 lỗi `409 Conflict`): [digitalwallet-docs/stress-test/Report.md](digitalwallet-docs/stress-test/Report.md).

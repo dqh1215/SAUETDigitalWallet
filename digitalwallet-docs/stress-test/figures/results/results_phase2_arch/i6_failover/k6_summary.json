@@ -1,0 +1,257 @@
+{
+    "metrics": {
+        "http_req_duration": {
+            "max": 2614.339506,
+            "p(90)": 43.7072975,
+            "p(95)": 58.88345034999999,
+            "avg": 25.652875690802663,
+            "min": 0.742071,
+            "med": 22.2743855
+        },
+        "vus_max": {
+            "value": 200,
+            "min": 200,
+            "max": 200
+        },
+        "unexpected_failure": {
+            "passes": 2,
+            "fails": 55188,
+            "value": 0.00003623844899438304
+        },
+        "checks": {
+            "fails": 2,
+            "passes": 55188,
+            "value": 0.9999637615510056
+        },
+        "data_received": {
+            "count": 56678683,
+            "rate": 90437.81184279459
+        },
+        "request_outcome": {
+            "count": 55190,
+            "rate": 88.06243496525552
+        },
+        "vus": {
+            "value": 1,
+            "min": 0,
+            "max": 200
+        },
+        "http_req_receiving": {
+            "avg": 0.18337756272136027,
+            "min": 0.035629,
+            "med": 0.115647,
+            "max": 64.13913,
+            "p(90)": 0.27069540000000003,
+            "p(95)": 0.45219329999999963
+        },
+        "http_req_tls_handshaking": {
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "max": 0
+        },
+        "data_sent": {
+            "count": 27134899,
+            "rate": 43297.06973140564
+        },
+        "iteration_duration": {
+            "avg": 541681.0447176754,
+            "min": 480622.428818,
+            "med": 541565.6866144999,
+            "max": 604069.656581,
+            "p(90)": 589430.623407,
+            "p(95)": 595330.6698858
+        },
+        "iterations": {
+            "count": 200,
+            "rate": 0.3191246057809586
+        },
+        "http_req_failed": {
+            "passes": 2417,
+            "fails": 52923,
+            "value": 0.04367546078785688
+        },
+        "http_req_blocked": {
+            "avg": 0.0120271612576796,
+            "min": 0.003186,
+            "med": 0.008857,
+            "max": 7.026374,
+            "p(90)": 0.011098099999999998,
+            "p(95)": 0.013233049999999996
+        },
+        "http_req_duration{expected_response:true}": {
+            "min": 2.169684,
+            "med": 22.668313,
+            "max": 2614.339506,
+            "p(90)": 44.182006600000015,
+            "p(95)": 59.83439909999999,
+            "avg": 25.935096097254924
+        },
+        "http_reqs": {
+            "count": 55340,
+            "rate": 88.30177841959124
+        },
+        "http_req_waiting": {
+            "avg": 25.422165809252085,
+            "min": 0.62385,
+            "med": 22.0741775,
+            "max": 2614.241227,
+            "p(90)": 43.386270299999985,
+            "p(95)": 58.367290849999996
+        },
+        "req_duration_ms": {
+            "avg": 25.00529487110022,
+            "min": 0.742071,
+            "med": 22.2376845,
+            "max": 2614.339506,
+            "p(90)": 43.34990959999999,
+            "p(95)": 57.57731534999999
+        },
+        "http_req_connecting": {
+            "med": 0,
+            "max": 6.948636,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0.0012408023129743396,
+            "min": 0
+        },
+        "http_req_sending": {
+            "avg": 0.04733231882905625,
+            "min": 0.010027,
+            "med": 0.0389735,
+            "max": 16.247353,
+            "p(90)": 0.055753,
+            "p(95)": 0.0694362499999999
+        }
+    },
+    "setup_data": {
+        "startTime": 1797443633436,
+        "testEndTime": 1797444233436,
+        "receivingWalletNumbers": [
+            "133698288781",
+            "741868772004",
+            "520957920601",
+            "793179115807",
+            "493999563627",
+            "453434403376",
+            "399648680617",
+            "935525185729",
+            "917356238134",
+            "103913673108",
+            "884793796068",
+            "470866226213",
+            "400989394097",
+            "428345692608",
+            "560871953770",
+            "399512334060",
+            "982788844716",
+            "752492473140",
+            "489898448790",
+            "342069150263",
+            "869884058068",
+            "125229941169",
+            "324788573638",
+            "738998337439",
+            "849299297040",
+            "501689421796",
+            "857469698852",
+            "614508905267",
+            "151465326970",
+            "700610905795",
+            "528036760208",
+            "382660723937",
+            "893336383528",
+            "532465446813",
+            "284023773278",
+            "900524999519",
+            "689294428198",
+            "100405572480",
+            "880133601036",
+            "709801997505",
+            "725494369270",
+            "512770432991",
+            "419838560007",
+            "414663044161",
+            "321574632512",
+            "354670397862",
+            "836098911687",
+            "376701802768",
+            "408635732137",
+            "674145573942"
+        ],
+        "runId": "mxqfiym01c0y"
+    },
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+                "register_status": {
+                    "fails": 0,
+                    "name": "register_status",
+                    "path": "::register_status",
+                    "id": "34bb0434c298ea21063f05c6b8b2bbc2",
+                    "passes": 200
+                },
+                "login_status": {
+                    "name": "login_status",
+                    "path": "::login_status",
+                    "id": "b5ca5b0722d53d4efdd33fe5abe5887b",
+                    "passes": 424,
+                    "fails": 0
+                },
+                "linkBank_status": {
+                    "name": "linkBank_status",
+                    "path": "::linkBank_status",
+                    "id": "9e034750be9ae57896cd78d2287cc505",
+                    "passes": 1450,
+                    "fails": 1
+                },
+                "viewBalance_status": {
+                    "passes": 8007,
+                    "fails": 0,
+                    "name": "viewBalance_status",
+                    "path": "::viewBalance_status",
+                    "id": "27651ac6c9052dd32978b92a9e07f937"
+                },
+                "topUp_status": {
+                    "passes": 14414,
+                    "fails": 1,
+                    "name": "topUp_status",
+                    "path": "::topUp_status",
+                    "id": "8ffb3aa1f73bb1454d11c39ca4d87d25"
+                },
+                "transfer_status": {
+                    "name": "transfer_status",
+                    "path": "::transfer_status",
+                    "id": "b5f91a3d347519dc1c691d5499ecf4c8",
+                    "passes": 16660,
+                    "fails": 0
+                },
+                "viewAccounts_status": {
+                    "name": "viewAccounts_status",
+                    "path": "::viewAccounts_status",
+                    "id": "ace7b74c2ed9cc8f155f50f798ee3d1f",
+                    "passes": 4685,
+                    "fails": 0
+                },
+                "withdraw_status": {
+                    "fails": 0,
+                    "name": "withdraw_status",
+                    "path": "::withdraw_status",
+                    "id": "c4df2f4933b2e17ccc08a4c1ca82aeae",
+                    "passes": 6196
+                },
+                "viewHistory_status": {
+                    "id": "5fbadef8fad0be79817b92164d003b3c",
+                    "passes": 3152,
+                    "fails": 0,
+                    "name": "viewHistory_status",
+                    "path": "::viewHistory_status"
+                }
+            }
+    }
+}
