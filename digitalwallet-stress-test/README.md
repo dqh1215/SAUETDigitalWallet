@@ -80,8 +80,9 @@ SAUETDigitalWallet/
     │
     ├── notebooks/
     │   ├── DigitalWallet_StressTest.ipynb
-    │   ├── DigitalWallet_SUT.ipynb       # máy SUT (App + MySQL + sampler + Ngrok)
-    │   └── DigitalWallet_LoadGen.ipynb   # máy LoadGen (k6 trỏ vào SUT_BASE_URL)
+    │   ├── DigitalWallet_SUT.ipynb            # máy SUT (App + MySQL + sampler + Ngrok)
+    │   ├── DigitalWallet_LoadGen.ipynb        # máy LoadGen (k6 trỏ vào SUT_BASE_URL)
+    │   └── DigitalWallet_ArchBench_I6_I8.ipynb # benchmark A/B xen kẽ I6–I8 (Nginx + Redis)
     │
     └── results/                          # thư mục chứa kết quả (log trước khi visualize)
 ```
