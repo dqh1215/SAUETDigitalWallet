@@ -1,3 +1,25 @@
+x-wallet-app-env: &wallet-app-env
+  SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&connectTimeout=5000&socketTimeout=15000
+  SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
+  SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
+  APP_JWT_SECRET: ${APP_JWT_SECRET}
+  APP_JWT_EXPIRATION_MS: ${APP_JWT_EXPIRATION_MS}
+  # Schema do các file migration quản lý; app chỉ kiểm tra, không tự sửa bảng.
+  SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+  # Mỗi instance một pool; 2 instance × DB_POOL_SIZE phải nhỏ hơn max_connections của MySQL (151).
+  DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
+
+x-wallet-app: &wallet-app
+  build:
+    context: ./digitalwallet-system
+    dockerfile: Dockerfile
+  image: digitalwallet-app:latest
+  restart: unless-stopped
+  env_file: .env
+  depends_on:
+    mysql:
+      condition: service_healthy
+
 services:
 
   # ── MySQL 8.4 ──────────────────────────────────────────────
@@ -12,7 +34,7 @@ services:
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
     ports:
-      - "3307:3306"                       # host 3307 → tránh xung đột MySQL local
+      - "${MYSQL_HOST_PORT:-3307}:3306"   # host 3307 → tránh xung đột MySQL local
     volumes:
       - mysql-data:/var/lib/mysql
       # Chạy theo thứ tự tên file, CHỈ khi volume mysql-data còn trống (lần đầu / sau `make clean`).
@@ -27,28 +49,36 @@ services:
       retries: 10
       start_period: 30s
 
-  # ── Spring Boot App ────────────────────────────────────────
-  app:
-    build:
-      context: ./digitalwallet-system
-      dockerfile: Dockerfile
-    container_name: dw-app
+  # ── Spring Boot App × 2 (stateless, behind nginx) ─────────
+  app1:
+    <<: *wallet-app
+    container_name: dw-app1
+    environment: *wallet-app-env
+
+  app2:
+    <<: *wallet-app
+    container_name: dw-app2
+    environment: *wallet-app-env
+
+  # ── Load balancer ──────────────────────────────────────────
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: dw-nginx
     restart: unless-stopped
-    env_file: .env
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&connectTimeout=5000&socketTimeout=15000
-      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
-      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
-      APP_JWT_SECRET: ${APP_JWT_SECRET}
-      APP_JWT_EXPIRATION_MS: ${APP_JWT_EXPIRATION_MS}
-      # Schema do các file migration ở trên quản lý; app chỉ kiểm tra, không tự sửa bảng.
-      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
-      DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
     ports:
-      - "8080:8080"
+      - "8080:80"                         # clients keep using http://localhost:8080
+    volumes:
+      - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
     depends_on:
-      mysql:
+      app1:
         condition: service_healthy
+      app2:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/nginx-health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
 
 volumes:
   mysql-data:
