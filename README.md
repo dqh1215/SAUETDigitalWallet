@@ -2,16 +2,19 @@
 
 Hệ thống Backend RESTful API cho dịch vụ Ví điện tử (môn **Kiến trúc phần mềm, UET**). Ứng dụng theo **Hexagonal Architecture**: lõi nghiệp vụ (`domain` và `application`) không phụ thuộc framework hay database.
 
-Ở **Pha 2**, nhóm cải tiến hệ thống do một nhóm khác xây dựng ở Pha 1, tập trung vào thuộc tính quan trọng nhất của một ví điện tử: **tiền phải đúng dưới tải đồng thời**. Gồm 5 nhóm cải tiến (I1–I5): idempotency, cập nhật số dư nguyên tử, phân trang lịch sử, nhiều ví, và xử lý lỗi / bảo mật.
+Ở **Pha 2**, nhóm cải tiến hệ thống do một nhóm khác xây dựng ở Pha 1, theo hai hướng:
+- **Tiền phải đúng dưới tải đồng thời (I1–I5):** idempotency, cập nhật số dư nguyên tử, phân trang lịch sử, nhiều ví, xử lý lỗi và bảo mật.
+- **Kiến trúc triển khai (I6–I8):** nginx cân bằng tải trước 2 instance stateless, rate limiting với bộ đếm dùng chung trên Redis, và Redis cache-aside cho các API đọc mà không bao giờ hiển thị số dư cũ.
 
-> **Kết quả chính:** lỗi `409 Conflict` **1.119 → 0**; thông lượng stress test 30 phút **+60%** trên cùng phần cứng; **0** lần trừ tiền hai lần và **0** lần chi vượt số dư trên **688.387** giao dịch (kiểm toán trực tiếp MySQL); truy vấn lịch sử **52 ms → 0,44 ms**; **267** test và **60** assertion end-to-end đều đạt.
+> **Kết quả chính:** lỗi `409 Conflict` **1.119 → 0**; thông lượng stress test 30 phút **+60%** trên cùng phần cứng; **0** lần trừ tiền hai lần và **0** lần chi vượt số dư trên **688.387** giao dịch (kiểm toán trực tiếp MySQL); truy vấn lịch sử **52 ms → 0,44 ms**; **280** test và **60** assertion end-to-end đều đạt; ứng dụng chạy 2 instance sau nginx, có rate limit và cache Redis.
 
 ---
 
 ## 1. Công nghệ sử dụng
 
 - **Ngôn ngữ & nền tảng:** Java 21, Spring Boot 4.0.8, Gradle.
-- **Lưu trữ:** MySQL 8.4 (Spring Data JPA / Hibernate, HikariCP).
+- **Lưu trữ:** MySQL 8.4 (Spring Data JPA / Hibernate, HikariCP); Redis 7 (rate limit, cache đọc; Lettuce).
+- **Hạ tầng:** nginx 1.27 (load balancer), 2 instance ứng dụng.
 - **Mapper, API & tiện ích:** MapStruct 1.6.3, Lombok, OpenAPI (`springdoc-openapi` 3.1.0), JJWT 0.12.6.
 - **Kiểm thử:** JUnit 5, Mockito, MockMvc, tích hợp với MySQL thật, Postman/Newman (end-to-end), k6 (tải, chạy trên Kaggle CPU).
 - **Đóng gói:** Docker (multi-stage build), Docker Compose, Makefile.
@@ -20,15 +23,29 @@ Hệ thống Backend RESTful API cho dịch vụ Ví điện tử (môn **Kiến
 
 ## 2. Kiến trúc hệ thống (Pha 2)
 
-Giữ nguyên **Hexagonal Architecture (Ports & Adapters)**. Các thành phần mới của Pha 2 (in đậm trong sơ đồ) đều nằm sau port: tầng `application` không import JPA, JDBC hay Servlet.
+Giữ nguyên **Hexagonal Architecture (Ports & Adapters)**. Các thành phần mới của Pha 2 (in đậm trong sơ đồ) đều nằm sau port: tầng `application` không import JPA, JDBC, Redis hay Servlet. Redis cache là một *decorator* của outbound port, nên tầng `application` hoàn toàn không biết có cache.
+
+**Triển khai (deployment view):**
+
+```mermaid
+flowchart LR
+    C[Client / k6] --> N["<b>nginx :8080</b><br/>least_conn, health, retry"]
+    N --> A1["app1"]
+    N --> A2["app2"]
+    A1 & A2 --> M[("MySQL 8.4<br/>số dư, sổ cái, idempotency<br/>nguồn sự thật duy nhất")]
+    A1 & A2 --> R[("<b>Redis 7</b><br/>bộ đếm rate limit dùng chung<br/>cache đọc (generation keys)")]
+```
+
+**Bên trong một instance:**
 
 - Tài liệu kiến trúc chi tiết: [digitalwallet-docs/architecture.md](digitalwallet-docs/architecture.md)
 - Đọc thêm về Hexagonal Architecture: https://github.com/thombergs/buckpal | https://huynt.dev/products/kien-truc-ung-dung-web
 
 ```mermaid
 flowchart LR
-    Client[HTTP Client / Swagger] --> Jwt[JWT Filter]
-    Jwt --> Controller[REST Controllers<br/>Idempotency-Key, walletId, cursor]
+    Client[nginx] --> Jwt[JWT Filter]
+    Jwt --> Throttle["<b>RateLimitFilter</b><br/>20 req/s/user → 429"]
+    Throttle --> Controller[REST Controllers<br/>Idempotency-Key, walletId, cursor]
     Controller --> Handler[[GlobalExceptionHandler<br/>400 / 409 / 422 / 503 + Retry-After]]
 
     subgraph Core["Application & Domain Core"]
@@ -47,13 +64,18 @@ flowchart LR
         Idem["<b>IdempotencyPersistenceAdapter</b><br/>UNIQUE (user_id, key), TTL 24h"]
         History["TransactionPersistenceAdapter<br/><b>keyset UNION ALL</b>"]
         Sec[Security Adapter / JWT & BCrypt]
+        Cache["<b>Caching*QueryAdapter</b><br/>decorator, cache-aside"]
+        Inval["<b>ReadCacheInvalidator</b><br/>AFTER_COMMIT"]
     end
 
-    OutPort --> Balance & Idem & History & Sec
+    OutPort --> Balance & Idem & History & Sec & Cache
+    Balance -. WalletChangedEvent .-> Inval
     Balance & Idem & History --> MySQL[("MySQL 8.4<br/>pool 20, lock wait 5 s")]
+    Cache --> MySQL
+    Cache & Inval & Throttle --> Redis[("Redis")]
 ```
 
-### Tóm tắt 5 cải tiến Pha 2 (I1–I5)
+### Tóm tắt 8 cải tiến Pha 2 (I1–I8)
 
 | Mã | Vấn đề ở Pha 1 | Giải pháp & pattern | Thuộc tính chất lượng |
 | :-: | :--- | :--- | :--- |
@@ -62,6 +84,9 @@ flowchart LR
 | **I3** | Lịch sử giao dịch trả **toàn bộ**; truy vấn `OR` quét cả bảng rồi sắp xếp | **Keyset pagination** (cursor mờ), tách `OR` thành `UNION ALL`, index `(wallet, created_at, id)` khớp thứ tự sắp xếp, điều kiện cursor dạng range | Hiệu năng, mở rộng theo dữ liệu |
 | **I4** | User–Wallet 1:1 | **1:N** (VND mặc định + USD). Ràng buộc ở DB (`UNIQUE`, `CHECK`, cột sinh tự động), chặn chuyển khác loại tiền, kiểm tra quyền sở hữu ví, tương thích API Pha 1 | Khả năng mở rộng tính năng, toàn vẹn |
 | **I5** | Lỗi đầu vào trả `500` kèm thông điệp nội bộ; giao dịch qua ngân hàng đã hủy liên kết; JWT secret mặc định; `ddl-auto=update` | **Centralized Exception Handling, Exception Shielding**, Load Shedding (`503` + `Retry-After`), fail-fast config (JWT secret bắt buộc, `ddl-auto=validate`), giới hạn số tiền, thống nhất UTC | Usability của API, bảo mật, sẵn sàng |
+| **I6** | Chỉ một tiến trình ứng dụng: chết là ngừng dịch vụ, không scale ngang được | **Load Balancer + Stateless Service:** nginx `least_conn` trước 2 instance, health check, chuyển request sang instance còn lại, tự phân giải lại IP container. Không cần sticky session vì JWT, MySQL và Redis đều dùng chung | Sẵn sàng, khả năng mở rộng |
+| **I7** | Không giới hạn request: một user chiếm tài nguyên của mọi người; không gì làm chậm dò mật khẩu | **Throttling:** 20 req/s mỗi user, 60 req/phút mỗi IP ở login/register, trả `429` + `Retry-After`. **Bộ đếm dùng chung trên Redis** (Lua `INCR`+`PEXPIRE`), đúng cả khi có nhiều instance. **Fail-open + circuit breaker** khi Redis chết | Sẵn sàng, bảo mật |
+| **I8** | Mọi lượt xem số dư và ngân hàng đều truy vấn MySQL, tranh kết nối với lệnh chuyển tiền | **Cache-Aside** dạng **decorator** của outbound port. Vô hiệu hóa **sau khi commit** bằng sự kiện; **generation keys** chống race đọc–ghi; luồng chuyển tiền luôn đọc MySQL; Redis chết thì đọc thẳng DB | Hiệu năng, mở rộng (không đánh đổi nhất quán) |
 
 ---
 
@@ -71,13 +96,14 @@ flowchart LR
 
 ```bash
 cp .env.example .env    # đổi mật khẩu và APP_JWT_SECRET trước khi dùng thật
-make up                 # build image và chạy MySQL + app
+make up                 # build image và chạy nginx + 2 app + MySQL + Redis
 ```
 
 | Dịch vụ | Địa chỉ trên máy host | Ghi chú |
 | :--- | :--- | :--- |
-| **Wallet API** | `http://localhost:8080` | Swagger UI: `http://localhost:8080/swagger-ui.html` |
-| **MySQL 8.4** | `localhost:3307` | Container `dw-mysql`; tự chạy 4 migration khi volume còn trống |
+| **Wallet API (nginx)** | `http://localhost:8080` | Chia tải cho `dw-app1`, `dw-app2`; header `X-Upstream` cho biết instance nào xử lý. Swagger UI: `/swagger-ui.html` |
+| **MySQL 8.4** | `localhost:3307` (`MYSQL_HOST_PORT`) | Container `dw-mysql`; tự chạy 4 migration khi volume còn trống |
+| **Redis 7** | chỉ trong mạng Compose | Container `dw-redis`; bộ đếm rate limit và cache đọc, không lưu xuống đĩa |
 
 Các lệnh khác: `make logs`, `make down`, `make clean` (**xóa toàn bộ dữ liệu**), `make api-test` (chạy bộ Postman bằng Newman trên stack đang chạy).
 
@@ -102,12 +128,20 @@ App chạy với `ddl-auto=validate`: thiếu migration thì app **dừng ngay k
 | `APP_JWT_EXPIRATION_MS` | `86400000` | Thời hạn token (24 giờ) |
 | `DB_POOL_SIZE` | `20` | Số kết nối tối đa của Hikari |
 | `DB_CONNECTION_TIMEOUT_MS` | `5000` | Thời gian tối đa chờ một kết nối; quá hạn thì trả `503` kèm `Retry-After` |
+| `APP_RATELIMIT_ENABLED` | `true` (Compose) | Bật rate limiting (I7) |
+| `APP_RATELIMIT_USER_PER_SECOND` | `20` | Số request/giây tối đa mỗi user; `0` = tắt |
+| `APP_RATELIMIT_AUTH_PER_MINUTE` | `60` | Số lần login/register mỗi IP mỗi phút; `0` = tắt (đặt `0` khi load test) |
+| `APP_CACHE_ENABLED` | `true` (Compose) | Bật Redis cache đọc (I8) |
+| `APP_CACHE_TTL_SECONDS` | `30` | Thời gian sống tối đa của một mục cache |
+| `REDIS_HOST` / `REDIS_PORT` | `localhost` / `6379` | Redis dùng chung |
+
+Test suite và script stress test (`30_start_app.sh`, một JVM không có Redis) mặc định **tắt** rate limit và cache, nên các số đo cũ vẫn so sánh được.
 
 Cấu hình trong `application.properties`: `app.tx.retry.max-attempts=3`, `app.tx.retry.base-backoff-ms=20`, `app.idempotency.ttl-hours=24`; thời gian chờ khóa InnoDB 5 s.
 
 ### 3.4. Chạy test
 
-Cần MySQL test ở cổng 3307 đã chạy đủ 4 migration (cấu hình trong `src/test/resources/application-test.properties`):
+Cần MySQL test ở cổng 3307 đã chạy đủ 4 migration (cấu hình trong `src/test/resources/application-test.properties`). Các test Redis dùng Redis ở cổng 6380 (`docker run -d --name dw-test-redis -p 6380:6379 redis:7-alpine`) và tự bỏ qua nếu không có:
 
 ```bash
 cd digitalwallet-system && SPRING_PROFILES_ACTIVE=test ./gradlew test
@@ -251,6 +285,7 @@ Body lỗi có dạng `{timestamp, status, error, message, path, errors}`; clien
 | `404` | Ví, ví đích hoặc liên kết không tồn tại hay không thuộc người gọi | — |
 | `409` | Trùng username, email hoặc loại ví; request cùng key đang xử lý; tranh chấp khóa sau khi đã tự thử lại | Có `Retry-After`: gửi lại **cùng key, cùng body** |
 | `422` | `Idempotency-Key` đã dùng cho một request khác | Dùng key mới |
+| `429` | Vượt giới hạn tần suất (20 req/s mỗi user; 60 login/register mỗi phút mỗi IP) | Chờ `Retry-After` rồi gửi lại |
 | `503` | Server tạm quá tải (hết kết nối DB) | Có `Retry-After`: gửi lại **cùng key, cùng body** |
 | `500` | Lỗi không lường trước; `message` luôn là `Internal server error` | Báo lỗi |
 
@@ -266,7 +301,12 @@ Mỗi cải tiến có một báo cáo riêng gồm: thay đổi so với Pha 1,
 | **I2** | Cập nhật số dư nguyên tử (UC2) | Lỗi `409`: **1.119 → 0**<br/>Tổng request trong 30 phút: **315.555 → 505.192 (+60,1%)**<br/>`double_spend` **0**; số dư 100, hai lệnh 60 song song → đúng 1 thành công | [i2-concurrency.md](digitalwallet-docs/phase2/i2-concurrency.md) |
 | **I3** | Phân trang keyset & index | Lịch sử của ví có 20.000 giao dịch: **52,2 ms → 0,44 ms** trong MySQL; số dòng đọc **200.000 → 42**; trang sâu nhanh như trang đầu | [i3-history-pagination.md](digitalwallet-docs/phase2/i3-history-pagination.md) |
 | **I4** | Nhiều ví VND/USD | Stress `v2`: 1.300 ví, 359.511 giao dịch, **0** ví âm, **0** lệch sổ cái; chuyển VND→USD bị chặn | [i4-multi-wallet.md](digitalwallet-docs/phase2/i4-multi-wallet.md) |
-| **I5** | Xử lý lỗi, vận hành, bảo mật | 5/5 ca FAIL của baseline Pha 1 đã sửa (`500`/`200` → `400`); **267/267** test; Newman **60/60** assertion | [i5-reliability-security.md](digitalwallet-docs/phase2/i5-reliability-security.md) |
+| **I5** | Xử lý lỗi, vận hành, bảo mật | 5/5 ca FAIL của baseline Pha 1 đã sửa (`500`/`200` → `400`); **280/280** test; Newman **60/60** assertion | [i5-reliability-security.md](digitalwallet-docs/phase2/i5-reliability-security.md) |
+| **I6** | nginx + 2 instance | Tắt 1 instance: **20/20** request vẫn thành công, Newman **60/60**; k6 `smoke` `v2` qua nginx **973/973** check<br/>Thông lượng 1 vs 2 instance, lỗi khi failover dưới tải: ⏳ | [i6-horizontal-scaling.md](digitalwallet-docs/phase2/i6-horizontal-scaling.md) |
+| **I7** | Rate limiting dùng chung | 60 request dồn từ 1 user qua 2 instance: **20 × `200` / 40 × `429`** (giới hạn đúng toàn hệ thống); Redis chết: request vẫn qua, khoảng 6 ms<br/>p95 của user bình thường khi có kẻ lạm dụng: ⏳ | [i7-rate-limiting.md](digitalwallet-docs/phase2/i7-rate-limiting.md) |
+| **I8** | Redis cache đọc | 200 vòng ghi rồi đọc ngay qua 2 instance: **0** lần đọc ra số dư cũ; test race đọc–ghi đạt; khoảng 80% hit ở smoke<br/>p95 đọc và số truy vấn MySQL bật/tắt cache: ⏳ | [i8-read-cache.md](digitalwallet-docs/phase2/i8-read-cache.md) |
+
+Các ô ⏳ được điền từ load test theo [loadtest-plan-i6-i8.md](digitalwallet-docs/phase2/loadtest-plan-i6-i8.md). Plan này đo A/B trên cùng một bản build, chỉ đổi cờ cấu hình hoặc số instance.
 
 ### 5.1. Stress test Pha 1 vs Pha 2
 
@@ -302,7 +342,7 @@ Báo cáo tải đầy đủ (biểu đồ CPU, RAM, luồng MySQL, cách tái l
 
 | Bộ kiểm thử | Phạm vi | Kết quả |
 | :--- | :--- | :--- |
-| JUnit | Unit, endpoint (MockMvc), tích hợp MySQL thật (đồng thời UC1/UC2, phân trang, tầng lưu trữ) | **267 / 267 PASS** |
+| JUnit | Unit, endpoint (MockMvc), tích hợp MySQL thật (đồng thời UC1/UC2, phân trang, tầng lưu trữ), tích hợp Redis thật (rate limit dùng chung, cache, race đọc–ghi) | **280 / 280 PASS** |
 | Newman | 42 request end-to-end trên Docker stack thật | **60 / 60 assertion** |
 | Benchmark truy vấn lịch sử | `EXPLAIN ANALYZE`, 200.000 giao dịch | [digitalwallet-docs/phase2/bench/](digitalwallet-docs/phase2/bench/) |
 
@@ -335,10 +375,10 @@ Bài Stress Test Pha 1 chạy trong 30 phút, tăng tải qua 10 bậc (mỗi b�
 | :--- | :--- |
 | Bài stress chạy k6 chung máy với app, mỗi cấu hình chạy một lượt | Tách k6 sang máy hoặc lõi CPU riêng (ghim CPU), chạy nhiều lượt rồi lấy trung vị |
 | Một ví "nóng" nhận rất nhiều lệnh cùng lúc vẫn bị xử lý tuần tự (khóa dòng là cố ý) | Hàng đợi theo ví (Queue-Based Load Leveling), chấp nhận xử lý bất đồng bộ và đổi hợp đồng API sang `202` + tra trạng thái |
-| Chưa có giới hạn tần suất request theo người dùng | Throttling (`429`) dùng bộ đếm chung (Redis) để đúng khi chạy nhiều instance |
-| Chưa có metrics và giám sát tập trung | Actuator + Prometheus/Grafana: theo dõi p95, số kết nối Hikari đang dùng, tỉ lệ `409`/`503` |
+| MySQL vẫn là một điểm duy nhất và là nút thắt chung của 2 instance | Read replica cho các truy vấn đọc, DB có dự phòng; nginx cũng cần dự phòng khi triển khai thật |
+| Chưa có metrics và giám sát tập trung | Actuator + Prometheus/Grafana: theo dõi p95, số kết nối Hikari đang dùng, tỉ lệ `409`/`429`/`503`, tỉ lệ cache hit |
 | Migration chạy bằng script init của MySQL | Flyway để quản lý phiên bản schema |
-| Chưa có cache cho API đọc | Chỉ nên làm khi đo được API đọc là điểm nghẽn. Hiện điểm nghẽn là CPU và các lệnh ghi |
+| Rate limit dùng cửa sổ cố định (cho phép tối đa gấp đôi giới hạn ở ranh giới hai cửa sổ) | Sliding window hoặc token bucket bằng Lua trên Redis |
 
 ---
 
