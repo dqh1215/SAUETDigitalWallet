@@ -62,5 +62,5 @@ Chi tiết, biểu đồ CPU, RAM và luồng MySQL: [Report_v2.md](../stress-te
 ## 4. Đánh đổi và hạn chế
 
 - **Độ trễ cao ở đỉnh tải** (p95 2,2–2,8 s) là do **máy bị bão hòa CPU**: k6 và ứng dụng chạy chung một máy Kaggle, CPU tối đa 100%. Không phải do khóa. Ở các bậc tải nhỏ hơn (2 máy, `load` 10 phút), p95 là 113 ms.
-- **Một ví "nóng"** nhận rất nhiều lệnh cùng lúc vẫn phải xử lý tuần tự, vì khóa dòng là cố ý. Muốn vượt giới hạn này phải chia nhỏ số dư hoặc dùng hàng đợi theo ví, và chấp nhận xử lý bất đồng bộ. Hiện nhóm chưa làm (xem README, mục Hướng phát triển).
+- **Một ví "nóng"** nhận rất nhiều lệnh cùng lúc vẫn phải xử lý tuần tự, vì khóa dòng là cố ý. Muốn vượt giới hạn này phải chia nhỏ số dư hoặc dùng hàng đợi theo ví, và chấp nhận xử lý bất đồng bộ. Hiện nhóm chưa làm.
 - Ở đỉnh 1.000 RPS có 9 + 4 request hết thời gian chờ kết nối DB. Từ PR #33, các request này nhận `503` kèm `Retry-After` thay vì `500`.
