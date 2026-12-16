@@ -1,63 +1,134 @@
 # Digital Wallet System
 
-Hệ thống Backend RESTful API cho dịch vụ Ví điện tử. Ứng dụng triển khai theo Hexagonal Architecture, đảm bảo tính độc lập giữa Business và Infrastructure.
+Hệ thống Backend RESTful API cho dịch vụ Ví điện tử (môn **Kiến trúc phần mềm, UET**). Ứng dụng theo **Hexagonal Architecture**: lõi nghiệp vụ (`domain` và `application`) không phụ thuộc framework hay database.
+
+Ở **Pha 2**, nhóm cải tiến hệ thống do một nhóm khác xây dựng ở Pha 1, tập trung vào thuộc tính quan trọng nhất của một ví điện tử: **tiền phải đúng dưới tải đồng thời**. Gồm 5 nhóm cải tiến (I1–I5): idempotency, cập nhật số dư nguyên tử, phân trang lịch sử, nhiều ví, và xử lý lỗi / bảo mật.
+
+> **Kết quả chính:** lỗi `409 Conflict` **1.119 → 0**; thông lượng stress test 30 phút **+60%** trên cùng phần cứng; **0** lần trừ tiền hai lần và **0** lần chi vượt số dư trên **688.387** giao dịch (kiểm toán trực tiếp MySQL); truy vấn lịch sử **52 ms → 0,44 ms**; **267** test và **60** assertion end-to-end đều đạt.
 
 ---
 
 ## 1. Công nghệ sử dụng
 
-- **Ngôn ngữ & Nền tảng:** Java, Spring Boot.
-- **Lưu trữ & ORM:** MySQL, Spring Data JPA, Hibernate.
-- **Mapper & Utilities:** MapStruct, Lombok.
-- **API:** OpenAPI.
-- **Kiểm thử:** JUnit, Mockito.
-- **Đóng gói:** Docker.
+- **Ngôn ngữ & nền tảng:** Java 21, Spring Boot 4.0.8, Gradle.
+- **Lưu trữ:** MySQL 8.4 (Spring Data JPA / Hibernate, HikariCP).
+- **Mapper, API & tiện ích:** MapStruct 1.6.3, Lombok, OpenAPI (`springdoc-openapi` 3.1.0), JJWT 0.12.6.
+- **Kiểm thử:** JUnit 5, Mockito, MockMvc, tích hợp với MySQL thật, Postman/Newman (end-to-end), k6 (tải, chạy trên Kaggle CPU).
+- **Đóng gói:** Docker (multi-stage build), Docker Compose, Makefile.
 
 ---
 
-## 2. Kiến trúc hệ thống
+## 2. Kiến trúc hệ thống (Pha 2)
 
-Dự án áp dụng Hexagonal Architecture: Business core (`Domain` & `Application`) nằm ở trung tâm, không phụ thuộc vào Framework hay Database. Mọi giao tiếp của Business và Infrastructure đều thông qua Ports và Adapters.
-- Architecture docs: [digitalwallet-docs/architecture](digitalwallet-docs/architecture.md)
+Giữ nguyên **Hexagonal Architecture (Ports & Adapters)**. Các thành phần mới của Pha 2 (in đậm trong sơ đồ) đều nằm sau port: tầng `application` không import JPA, JDBC hay Servlet.
+
+- Tài liệu kiến trúc chi tiết: [digitalwallet-docs/architecture.md](digitalwallet-docs/architecture.md)
 - Đọc thêm về Hexagonal Architecture: https://github.com/thombergs/buckpal | https://huynt.dev/products/kien-truc-ung-dung-web
 
 ```mermaid
 flowchart LR
-    subgraph DrivingAdapters["Inbound Adapters (Web / REST)"]
-        Client[HTTP Client / Swagger] --> Controller[REST Controllers]
-        Controller --> InPort[Inbound Ports / UseCases]
-    end
+    Client[HTTP Client / Swagger] --> Jwt[JWT Filter]
+    Jwt --> Controller[REST Controllers<br/>Idempotency-Key, walletId, cursor]
+    Controller --> Handler[[GlobalExceptionHandler<br/>400 / 409 / 422 / 503 + Retry-After]]
 
-    subgraph ApplicationCore["Core"]
+    subgraph Core["Application & Domain Core"]
         direction TB
-        InPort --> AppService[Application Services]
-        AppService --> DomainModel[Domain Models & Rules]
-        AppService --> OutPort[Outbound Ports / SPI]
+        Facade["<b>IdempotentTransactionFacade</b><br/>hash request, replay"] --> Retry["<b>RetryingExecutor</b><br/>backoff + jitter, chỉ lỗi khóa"]
+        Retry --> Tx["<b>IdempotentTxExecutor</b><br/>@Transactional: key + số dư + sổ cái"]
+        Tx --> Service[TransactionService<br/>khóa theo id tăng dần]
+        Service --> OutPort[Outbound Ports]
     end
 
-    subgraph DrivenAdapters["Outbound Adapters (Hạ tầng)"]
-        OutPort --> PersistenceAdapter[Persistence Adapter / JPA]
-        OutPort --> SecurityAdapter[Security Adapter / JWT]
-        PersistenceAdapter --> Database[(MySQL Database)]
+    Controller --> Facade
+
+    subgraph Infra["Outbound Adapters"]
+        direction TB
+        Balance["<b>WalletBalanceAdapter</b><br/>UPDATE … WHERE balance >= :amt"]
+        Idem["<b>IdempotencyPersistenceAdapter</b><br/>UNIQUE (user_id, key), TTL 24h"]
+        History["TransactionPersistenceAdapter<br/><b>keyset UNION ALL</b>"]
+        Sec[Security Adapter / JWT & BCrypt]
     end
+
+    OutPort --> Balance & Idem & History & Sec
+    Balance & Idem & History --> MySQL[("MySQL 8.4<br/>pool 20, lock wait 5 s")]
+```
+
+### Tóm tắt 5 cải tiến Pha 2 (I1–I5)
+
+| Mã | Vấn đề ở Pha 1 | Giải pháp & pattern | Thuộc tính chất lượng |
+| :-: | :--- | :--- | :--- |
+| **I1** | Gửi lặp request (mất mạng, bấm hai lần) bị trừ tiền nhiều lần (**UC1**) | **Idempotent Receiver:** header `Idempotency-Key` bắt buộc, phạm vi theo người dùng, so khớp nội dung bằng SHA-256. Key, số dư và sổ cái commit trong **một** transaction. Request trùng đến cùng lúc vẫn nhận lại đúng giao dịch gốc | Độ tin cậy, nhất quán |
+| **I2** | Đọc số dư → kiểm tra → ghi, dựa vào `@Version`: **1.119 lỗi `409`** trong stress test; nguy cơ chi vượt số dư (**UC2**) | **Atomic Compare-and-Set:** `UPDATE … WHERE balance >= :amt`. **Resource Ordering:** khóa ví theo id tăng dần, chống deadlock. **Retry + backoff/jitter**, timeout chờ khóa 5 s, pool 20, BCrypt ra ngoài transaction | Hiệu năng, sẵn sàng, nhất quán |
+| **I3** | Lịch sử giao dịch trả **toàn bộ**; truy vấn `OR` quét cả bảng rồi sắp xếp | **Keyset pagination** (cursor mờ), tách `OR` thành `UNION ALL`, index `(wallet, created_at, id)` khớp thứ tự sắp xếp, điều kiện cursor dạng range | Hiệu năng, mở rộng theo dữ liệu |
+| **I4** | User–Wallet 1:1 | **1:N** (VND mặc định + USD). Ràng buộc ở DB (`UNIQUE`, `CHECK`, cột sinh tự động), chặn chuyển khác loại tiền, kiểm tra quyền sở hữu ví, tương thích API Pha 1 | Khả năng mở rộng tính năng, toàn vẹn |
+| **I5** | Lỗi đầu vào trả `500` kèm thông điệp nội bộ; giao dịch qua ngân hàng đã hủy liên kết; JWT secret mặc định; `ddl-auto=update` | **Centralized Exception Handling, Exception Shielding**, Load Shedding (`503` + `Retry-After`), fail-fast config (JWT secret bắt buộc, `ddl-auto=validate`), giới hạn số tiền, thống nhất UTC | Usability của API, bảo mật, sẵn sàng |
+
+---
+
+## 3. Khởi chạy nhanh với Docker Compose
+
+### 3.1. Chạy toàn bộ hệ thống
+
+```bash
+cp .env.example .env    # đổi mật khẩu và APP_JWT_SECRET trước khi dùng thật
+make up                 # build image và chạy MySQL + app
+```
+
+| Dịch vụ | Địa chỉ trên máy host | Ghi chú |
+| :--- | :--- | :--- |
+| **Wallet API** | `http://localhost:8080` | Swagger UI: `http://localhost:8080/swagger-ui.html` |
+| **MySQL 8.4** | `localhost:3307` | Container `dw-mysql`; tự chạy 4 migration khi volume còn trống |
+
+Các lệnh khác: `make logs`, `make down`, `make clean` (**xóa toàn bộ dữ liệu**), `make api-test` (chạy bộ Postman bằng Newman trên stack đang chạy).
+
+### 3.2. Migration database
+
+MySQL chạy các file trong `digitalwallet-database/` theo thứ tự, **chỉ khi volume dữ liệu còn trống**:
+
+| # | File | Nội dung |
+| :-: | :--- | :--- |
+| 1 | `digitalwallet_p1.sql` | Schema Pha 1 |
+| 2 | `digitalwallet_multiwallet.sql` | Nhiều ví / loại tiền (I4) |
+| 3 | `digitalwallet_p2_idempotency.sql` | Bảng `idempotency_keys` (I1) |
+| 4 | `digitalwallet_p3_history_index.sql` | Index cho lịch sử phân trang (I3) |
+
+App chạy với `ddl-auto=validate`: thiếu migration thì app **dừng ngay khi khởi động** thay vì tự sửa bảng. Với database Pha 1 đang có dữ liệu, xem [multiwallet-integration.md](digitalwallet-docs/multiwallet-integration.md) rồi chạy tiếp file 3 và 4.
+
+### 3.3. Cấu hình
+
+| Biến môi trường | Mặc định | Ý nghĩa |
+| :--- | :---: | :--- |
+| `APP_JWT_SECRET` | *(bắt buộc)* | Khóa ký JWT, tối thiểu 32 byte. Thiếu hoặc ngắn hơn thì app không khởi động |
+| `APP_JWT_EXPIRATION_MS` | `86400000` | Thời hạn token (24 giờ) |
+| `DB_POOL_SIZE` | `20` | Số kết nối tối đa của Hikari |
+| `DB_CONNECTION_TIMEOUT_MS` | `5000` | Thời gian tối đa chờ một kết nối; quá hạn thì trả `503` kèm `Retry-After` |
+
+Cấu hình trong `application.properties`: `app.tx.retry.max-attempts=3`, `app.tx.retry.base-backoff-ms=20`, `app.idempotency.ttl-hours=24`; thời gian chờ khóa InnoDB 5 s.
+
+### 3.4. Chạy test
+
+Cần MySQL test ở cổng 3307 đã chạy đủ 4 migration (cấu hình trong `src/test/resources/application-test.properties`):
+
+```bash
+cd digitalwallet-system && SPRING_PROFILES_ACTIVE=test ./gradlew test
 ```
 
 ---
 
-## 3. Đặc tả chức năng & Danh mục API
+## 4. Đặc tả chức năng & Danh mục API
 
-Hệ thống tập trung vào 4 nhóm nghiệp vụ chính:
+Hệ thống gồm 4 nhóm nghiệp vụ chính:
 
 ```mermaid
 flowchart LR
     A[Khách / Người dùng] --> B[1. Xác thực<br/>Register / Login]
-    B --> C[2. Quản lý Ví<br/>Số dư / Trạng thái]
+    B --> C[2. Quản lý Ví<br/>VND / USD]
     C --> D[3. Liên kết Ngân hàng<br/>Link / Unlink]
     C --> E[4. Giao dịch Tài chính<br/>Topup / Withdraw / Transfer]
     E --> F[(Sổ cái Ledger<br/>Transactions)]
 ```
 
-ERD Schema:
+ERD Schema (Pha 2):
 
 ```mermaid
 erDiagram
@@ -128,18 +199,18 @@ erDiagram
 ```
 
 - SwaggerAPI: https://vllddlvh.github.io/SAUETDigitalWallet/digitalwallet-docs/swaggerAPI/
-- API-Contract: [digitalwallet-docs/apicontract](digitalwallet-docs/apicontract.md)
-- Business docs: [digitalwallet-docs/business](digitalwallet-docs/business.md)
-- Database docs: [digitalwallet-docs/dbanalysis](digitalwallet-docs/dbanalysis.md)
+- API Contract (đầy đủ request/response, mã lỗi): [digitalwallet-docs/apicontract.md](digitalwallet-docs/apicontract.md)
+- Business docs: [digitalwallet-docs/business.md](digitalwallet-docs/business.md)
+- Database docs: [digitalwallet-docs/dbanalysis.md](digitalwallet-docs/dbanalysis.md)
 
-### 3.1. Xác thực & Tài khoản (`/api/v1/auth`)
+### 4.1. Xác thực & Tài khoản (`/api/v1/auth`)
 
 | Phương thức | Endpoint                | Quyền hạn | Mô tả                                                                                  |
 | :---------- | :---------------------- | :-------- | :------------------------------------------------------------------------------------- |
 | `POST`      | `/api/v1/auth/register` | Public    | Đăng ký tài khoản mới; tự động khởi tạo ví chính (số dư `0 VND`, trạng thái `ACTIVE`). |
 | `POST`      | `/api/v1/auth/login`    | Public    | Đăng nhập bằng `username` / `password`, trả về JWT Access Token (Bearer).              |
 
-### 3.2. Quản lý Ví điện tử (`/api/v1/wallets`)
+### 4.2. Quản lý Ví điện tử (`/api/v1/wallets`)
 
 | Phương thức | Endpoint               | Quyền hạn     | Mô tả                                                                 |
 | :---------- | :--------------------- | :------------ | :-------------------------------------------------------------------- |
@@ -148,7 +219,7 @@ erDiagram
 | `GET`       | `/api/v1/wallets/{id}` | Authenticated | Chi tiết một ví của người dùng (`404` nếu không thuộc người dùng).    |
 | `GET`       | `/api/v1/wallets/me`   | Authenticated | Ví mặc định (giữ tương thích Pha 1).                                  |
 
-### 3.3. Liên kết Ngân hàng (`/api/v1/linked-banks`)
+### 4.3. Liên kết Ngân hàng (`/api/v1/linked-banks`)
 
 Cả ba endpoint nhận `?walletId=` tùy chọn để chọn ví (mặc định ví VND).
 
@@ -158,7 +229,7 @@ Cả ba endpoint nhận `?walletId=` tùy chọn để chọn ví (mặc định
 | `GET`       | `/api/v1/linked-banks`      | Authenticated | Lấy danh sách các tài khoản ngân hàng đang kích hoạt (`ACTIVE`) của ví.         |
 | `DELETE`    | `/api/v1/linked-banks/{id}` | Authenticated | Hủy liên kết tài khoản ngân hàng (Soft-delete: cập nhật trạng thái `UNLINKED`). |
 
-### 3.4. Giao dịch Tài chính (`/api/v1/transactions`)
+### 4.4. Giao dịch Tài chính (`/api/v1/transactions`)
 
 Các endpoint nhận `?walletId=` tùy chọn. Ba lệnh `POST` **bắt buộc header `Idempotency-Key`** (UUID): gửi lại cùng key + cùng body trả lại đúng kết quả cũ (header `Idempotent-Replayed: true`) mà không trừ tiền lần nữa.
 
@@ -169,40 +240,75 @@ Các endpoint nhận `?walletId=` tùy chọn. Ba lệnh `POST` **bắt buộc h
 | `POST`      | `/api/v1/transactions/transfer` | Authenticated | Chuyển tiền sang ví khác cùng loại tiền theo `targetWalletNumber`.          |
 | `GET`       | `/api/v1/transactions`          | Authenticated | Lịch sử giao dịch của ví, mới nhất trước, phân trang `?limit=&cursor=`.    |
 
+### 4.5. Mã lỗi
+
+Body lỗi có dạng `{timestamp, status, error, message, path, errors}`; client phân loại bằng HTTP status.
+
+| Status | Khi nào | Client nên làm gì |
+| :-: | :--- | :--- |
+| `400` | Validation, JSON sai, thiếu hoặc sai `Idempotency-Key`, thiếu tiền, ví hoặc ngân hàng không hoạt động, khác loại tiền, `limit`/`cursor` sai | Sửa request |
+| `401` | Thiếu hoặc sai JWT, sai mật khẩu | Đăng nhập lại |
+| `404` | Ví, ví đích hoặc liên kết không tồn tại hay không thuộc người gọi | — |
+| `409` | Trùng username, email hoặc loại ví; request cùng key đang xử lý; tranh chấp khóa sau khi đã tự thử lại | Có `Retry-After`: gửi lại **cùng key, cùng body** |
+| `422` | `Idempotency-Key` đã dùng cho một request khác | Dùng key mới |
+| `503` | Server tạm quá tải (hết kết nối DB) | Có `Retry-After`: gửi lại **cùng key, cùng body** |
+| `500` | Lỗi không lường trước; `message` luôn là `Internal server error` | Báo lỗi |
 
 ---
-## 4. Kiểm thử tải
 
-- **Báo cáo Pha 2 (Stress Test V2):** [digitalwallet-docs/stress-test/Report_v2.md](digitalwallet-docs/stress-test/Report_v2.md)
-- **Báo cáo Pha 1 (mốc đối chứng):** [digitalwallet-docs/stress-test/Report.md](digitalwallet-docs/stress-test/Report.md)
-- **Hướng dẫn thiết lập:** [digitalwallet-stress-test/README.md](digitalwallet-stress-test/README.md)
+## 5. Kết quả & Đánh giá Pha 2
 
-### 4.1. So sánh kết quả kiểm thử tải Pha 1 vs Pha 2 (`--seed 42`)
+Mỗi cải tiến có một báo cáo riêng gồm: thay đổi so với Pha 1, cách đo, số liệu trước/sau, nhận xét, đánh đổi và hạn chế.
 
-| Phiên bản / Kịch bản | Hạ tầng | Tổng request | RPS | Thành công | `p50 / p95` (ms) | Lỗi `409` | Kiểm toán DB thực (`full_dump.sql`) |
+| Cải tiến | Nội dung đánh giá | Kết quả chính (Trước → Sau) | Báo cáo chi tiết |
+| :-: | :--- | :--- | :--- |
+| **I1** | Idempotency-Key (UC1) | 20 request song song cùng key: **20 → 1** giao dịch, 19 request nhận lại đúng giao dịch gốc (0 lỗi)<br/>Stress 30 phút: `duplicate_charged` **0**; giao dịch khớp 1:1 với key (688.387) | [i1-idempotency.md](digitalwallet-docs/phase2/i1-idempotency.md) |
+| **I2** | Cập nhật số dư nguyên tử (UC2) | Lỗi `409`: **1.119 → 0**<br/>Tổng request trong 30 phút: **315.555 → 505.192 (+60,1%)**<br/>`double_spend` **0**; số dư 100, hai lệnh 60 song song → đúng 1 thành công | [i2-concurrency.md](digitalwallet-docs/phase2/i2-concurrency.md) |
+| **I3** | Phân trang keyset & index | Lịch sử của ví có 20.000 giao dịch: **52,2 ms → 0,44 ms** trong MySQL; số dòng đọc **200.000 → 42**; trang sâu nhanh như trang đầu | [i3-history-pagination.md](digitalwallet-docs/phase2/i3-history-pagination.md) |
+| **I4** | Nhiều ví VND/USD | Stress `v2`: 1.300 ví, 359.511 giao dịch, **0** ví âm, **0** lệch sổ cái; chuyển VND→USD bị chặn | [i4-multi-wallet.md](digitalwallet-docs/phase2/i4-multi-wallet.md) |
+| **I5** | Xử lý lỗi, vận hành, bảo mật | 5/5 ca FAIL của baseline Pha 1 đã sửa (`500`/`200` → `400`); **267/267** test; Newman **60/60** assertion | [i5-reliability-security.md](digitalwallet-docs/phase2/i5-reliability-security.md) |
+
+### 5.1. Stress test Pha 1 vs Pha 2
+
+![Stress test 30 phút: Pha 1 vs Pha 2](digitalwallet-docs/phase2/figures/i2-stress.png)
+
+Cùng kịch bản tăng tải 10 bậc trong 30 phút (tới 600 VU / 1.000 RPS), `--seed 42`, cùng loại máy Kaggle. `v1` là workload của Pha 1 (có thêm `Idempotency-Key`). `v2` thêm ví USD, gửi lặp (UC1) và chi song song (UC2).
+
+| Phiên bản / Kịch bản | Hạ tầng | Tổng request | RPS | Thành công | `p50 / p95` (ms) | Lỗi `409` | Kiểm toán DB thực |
 | :-- | :-- | --: | --: | --: | --: | --: | :-- |
-| **Pha 1** (`stress`, `v1`) | 1 máy Kaggle | 315,555 | ~175 | 99.65% | - | **1,119** | 0 vi phạm *(báo cáo Pha 1)* |
-| **Pha 2** (`smoke`, `v2`) | 2 máy (Ngrok) | 939 | 5.25 | **100%** | 92.8 / 152.8 | **0** | `0` violation trên k6 |
-| **Pha 2** (`load` 10p, `v1`) | 2 máy (Ngrok) | 29,242 | 48.82 | 98.64% *(397 lỗi kết nối Ngrok)* | 83.7 / 113.3 | **0** | `0` violation trên k6 |
-| **Pha 2** (`stress`, `v1`) | 1 máy Kaggle | **505,192** *(+60.1%)* | **280.20** | **99.998%** *(9 timeout Hikari `500`)* | 1,279 / 2,823 | **0** | **0** k6 & DB thực (`328,876` GD, `700` ví) |
-| **Pha 2** (`stress`, `v2`) | 1 máy Kaggle | **636,156** | **353.22** | **99.9994%** *(4 timeout Hikari `500`)* | 913.7 / 2,216 | **0** | **0** k6 & DB thực (`359,511` GD, `1,300` ví) |
+| **Pha 1** (`stress`, `v1`) | 1 máy Kaggle | 315.555 | ~175 | 99,65% | - | **1.119** | 0 vi phạm *(báo cáo Pha 1)* |
+| **Pha 2** (`smoke`, `v2`) | 2 máy (Ngrok) | 939 | 5,25 | **100%** | 92,8 / 152,8 | **0** | 0 vi phạm trên k6 |
+| **Pha 2** (`load` 10 phút, `v1`) | 2 máy (Ngrok) | 29.242 | 48,82 | 98,64% *(397 lỗi kết nối Ngrok)* | 83,7 / 113,3 | **0** | 0 vi phạm trên k6 |
+| **Pha 2** (`stress`, `v1`) | 1 máy Kaggle | **505.192** *(+60,1%)* | **280,20** | **99,998%** | 1.279 / 2.823 | **0** | **0** (328.876 GD, 700 ví) |
+| **Pha 2** (`stress`, `v2`) | 1 máy Kaggle | **636.156** | **353,22** | **99,9994%** | 913,7 / 2.216 | **0** | **0** (359.511 GD, 1.300 ví) |
 
-- **Xóa bỏ tranh chấp khóa:** Lỗi `409 Conflict` giảm từ **`1,119` (Pha 1)** xuống **`0`** ở cả `stress v1` và `stress v2`.
-- **Tăng thông lượng & toàn vẹn sổ cái:** Ở cùng phần cứng 1 máy Kaggle (`v1`), tổng request tăng **+60.1%** (`315,555 → 505,192`); tổng cộng **`688,387` giao dịch** qua 2 bài Stress 30 phút đạt **`0` ví âm, `0` lệch sổ cái, `0` duplicate_charged, `0` double_spend**.
-- **Lưu ý hạ tầng:** Đã chạy tách 2 máy qua Ngrok ở `smoke` & `load`; lên bài `stress` 30 phút (600 VU / 1.000 RPS), Ngrok Free giới hạn băng thông/kết nối (`59.17%` `EOF` tại edge), nên `stress` được chạy trên 1 máy Kaggle để đối chứng 1:1 với Pha 1.
+**Nhận xét:**
+- **Lỗi 409 biến mất là nhờ thiết kế, không phải nhờ thêm phần cứng.** Pha 1 từ chối mọi request đến sau trên cùng một ví. Pha 2 cho chúng chờ khóa dòng rồi xử lý đúng.
+- **Thông lượng tăng vì không còn làm lại.** Mỗi lệnh chỉ cần một câu `UPDATE`; không còn lượt bị `409` rồi client phải gửi lại.
+- **Độ trễ cao ở đỉnh (p95 2,2–2,8 s) là do CPU bão hòa.** k6 và app chạy chung một máy (CPU tối đa 100%). Khi tách 2 máy ở bài `load`, p95 là 113 ms. Bài stress phải chạy trên 1 máy vì Ngrok Free cắt 59% kết nối ở tải cao.
+- **9 + 4 request lỗi** ở đỉnh 1.000 RPS là do hết kết nối DB. Từ PR #33 các request này nhận `503` kèm `Retry-After` thay vì `500`.
 
-### 4.2. Biểu đồ kết quả Pha 2 (`stress_v1` & `stress_v2`, 30 phút)
+Báo cáo tải đầy đủ (biểu đồ CPU, RAM, luồng MySQL, cách tái lập): [Report_v2.md](digitalwallet-docs/stress-test/Report_v2.md). Hướng dẫn chạy: [digitalwallet-stress-test/README.md](digitalwallet-stress-test/README.md).
 
-![Pha 2 Stress V1 - Thành công theo giây](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v1/plots/count_success.png)
-![Pha 2 Stress V1 - Thất bại theo giây](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v1/plots/count_failure.png)
-![Pha 2 Stress V1 - CPU](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v1/plots/system_cpu.png)
-![Pha 2 Stress V1 - RAM](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v1/plots/system_ram.png)
-![Pha 2 Stress V1 - MySQL Threads](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v1/plots/system_mysql_threads.png)
+### 5.2. Biểu đồ stress test Pha 2
+
 ![Pha 2 Stress V2 - Tổng quan kết quả|303](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v2/plots/pie_overall.png)
 ![Pha 2 Stress V2 - Thành công theo giây](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v2/plots/count_success.png)
+![Pha 2 Stress V1 - Thất bại theo giây](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v1/plots/count_failure.png)
+![Pha 2 Stress V1 - CPU](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v1/plots/system_cpu.png)
 ![Pha 2 Stress V2 - MySQL Threads](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v2/plots/system_mysql_threads.png)
 
-### 4.3. Chi tiết Pha 1 (mốc lịch sử trước cải tiến)
+### 5.3. Kiểm thử chức năng
+
+| Bộ kiểm thử | Phạm vi | Kết quả |
+| :--- | :--- | :--- |
+| JUnit | Unit, endpoint (MockMvc), tích hợp MySQL thật (đồng thời UC1/UC2, phân trang, tầng lưu trữ) | **267 / 267 PASS** |
+| Newman | 42 request end-to-end trên Docker stack thật | **60 / 60 assertion** |
+| Benchmark truy vấn lịch sử | `EXPLAIN ANALYZE`, 200.000 giao dịch | [digitalwallet-docs/phase2/bench/](digitalwallet-docs/phase2/bench/) |
+
+Chi tiết từng ca: [endpoint-test-results.md](digitalwallet-docs/testing/endpoint-test-results.md).
+
+### 5.4. Mốc Pha 1 (trước cải tiến)
 
 Bài Stress Test Pha 1 chạy trong 30 phút, tăng tải qua 10 bậc (mỗi bậc thêm 200 tài khoản và 100 RPS) với tổng cộng **315,555 requests**.
 
@@ -213,7 +319,7 @@ Bài Stress Test Pha 1 chạy trong 30 phút, tăng tải qua 10 bậc (mỗi b�
 | Thất bại      | 1,119    | 0.35%  | 100% là `409 Conflict` ở API `transfer` do tranh chấp khóa |
 | Vi phạm số dư | 0        | 0.00%  | Toàn vẹn dữ liệu tuyệt đối, không xảy ra sai lệch số dư    |
 
-### 4.4. Biểu đồ kết quả Pha 1 & Phân tích
+**Biểu đồ Pha 1:**
 ![Phân bố kết quả tổng thể|303](digitalwallet-docs/stress-test/figures/results/results_final/stress/plots/pie_overall.png)
 ![Số lượng request thành công](digitalwallet-docs/stress-test/figures/results/results_final/stress/plots/count_success.png)
 ![Số lượng request thất bại](digitalwallet-docs/stress-test/figures/results/results_final/stress/plots/count_failure.png)
@@ -222,45 +328,21 @@ Bài Stress Test Pha 1 chạy trong 30 phút, tăng tải qua 10 bậc (mỗi b�
 ![Luồng thực thi MySQL](digitalwallet-docs/stress-test/figures/results/results_final/stress/plots/system_mysql_threads.png)
 
 ---
-## 5. Chạy dự án
 
-```bash
-cp .env.example .env    # đổi mật khẩu và APP_JWT_SECRET trước khi dùng thật
-make up                 # build + chạy MySQL và app; Swagger UI: http://localhost:8080/swagger-ui.html
-```
+## 6. Hạn chế & Hướng phát triển
 
-MySQL chạy các file migration trong `digitalwallet-database/` theo thứ tự **chỉ khi volume dữ liệu còn trống**:
-
-1. `digitalwallet_p1.sql` — schema Pha 1
-2. `digitalwallet_multiwallet.sql` — nhiều ví / loại tiền
-3. `digitalwallet_p2_idempotency.sql` — bảng `idempotency_keys`
-4. `digitalwallet_p3_history_index.sql` — index cho lịch sử phân trang
-
-App chạy với `ddl-auto=validate`: nếu schema thiếu migration, app dừng ngay khi khởi động thay vì tự sửa bảng. Muốn dựng lại từ đầu (**xóa toàn bộ dữ liệu**): `make clean && make up`. Với database đang có dữ liệu Pha 1, làm theo [multiwallet-integration](digitalwallet-docs/multiwallet-integration.md) rồi chạy tiếp file 3 và 4.
-
-Chạy test (cần MySQL test ở cổng 3307 với đủ 4 migration, cấu hình trong `src/test/resources/application-test.properties`):
-
-```bash
-cd digitalwallet-system && SPRING_PROFILES_ACTIVE=test ./gradlew test
-```
+| Hạn chế | Hướng xử lý |
+| :--- | :--- |
+| Bài stress chạy k6 chung máy với app, mỗi cấu hình chạy một lượt | Tách k6 sang máy hoặc lõi CPU riêng (ghim CPU), chạy nhiều lượt rồi lấy trung vị |
+| Một ví "nóng" nhận rất nhiều lệnh cùng lúc vẫn bị xử lý tuần tự (khóa dòng là cố ý) | Hàng đợi theo ví (Queue-Based Load Leveling), chấp nhận xử lý bất đồng bộ và đổi hợp đồng API sang `202` + tra trạng thái |
+| Chưa có giới hạn tần suất request theo người dùng | Throttling (`429`) dùng bộ đếm chung (Redis) để đúng khi chạy nhiều instance |
+| Chưa có metrics và giám sát tập trung | Actuator + Prometheus/Grafana: theo dõi p95, số kết nối Hikari đang dùng, tỉ lệ `409`/`503` |
+| Migration chạy bằng script init của MySQL | Flyway để quản lý phiên bản schema |
+| Chưa có cache cho API đọc | Chỉ nên làm khi đo được API đọc là điểm nghẽn. Hiện điểm nghẽn là CPU và các lệnh ghi |
 
 ---
-## 6. Pha 2 — Các cải tiến đã thực hiện
 
-Đề bài Pha 2: [digitalwallet-docs/phase2_suggestion](digitalwallet-docs/phase2_suggestion.md). Chi tiết hành vi API: [apicontract](digitalwallet-docs/apicontract.md).
-
-| Vấn đề ở Pha 1 | Cải tiến |
-| :-- | :-- |
-| User–Wallet 1:1 | 1:N: ví VND mặc định + tối đa một ví USD; chọn ví bằng `walletId`, kiểm tra quyền sở hữu; chặn chuyển khác loại tiền. |
-| **UC1** — gửi lại request có thể trừ tiền nhiều lần | Header `Idempotency-Key` theo người dùng: key, số dư và sổ cái commit trong **cùng một transaction**; request trùng chờ request đầu commit rồi nhận lại đúng kết quả; cùng key khác nội dung trả `422`. |
-| **UC2** — đọc số dư rồi ghi lại, phụ thuộc `@Version`, 1.119 lỗi `409` trong stress test | Trừ/cộng bằng một câu `UPDATE … WHERE balance >= :amount`; chuyển tiền khóa hai ví theo thứ tự ID để tránh deadlock; tự thử lại tối đa 3 lần khi tranh chấp khóa; giới hạn thời gian chờ khóa 5 giây. |
-| Lỗi nhỏ | Không còn nạp/rút qua ngân hàng đã hủy liên kết; body sai / tham số sai kiểu trả `400` thay vì `500`; lỗi `500` không lộ SQL. |
-| Lịch sử giao dịch trả toàn bộ | Phân trang keyset bằng cursor; query `UNION ALL` + index `(wallet, created_at, id)` đọc đúng `limit` dòng thay vì quét cả lịch sử. |
-
-Kiểm chứng: 235 test (unit, endpoint, tích hợp MySQL). Trên MySQL thật: 20 request cùng `Idempotency-Key` chỉ tạo **1** giao dịch; số dư 100 với hai lệnh 60 đồng thời → đúng 1 thành công, còn 40; 10 lệnh rút 20 đồng thời → đúng 5 thành công; 40 lệnh chuyển chéo A↔B không lỗi và bảo toàn tổng tiền.
-
----
-## 7. Gợi ý cải tiến cho Pha 2 (từ nhóm Pha 1)
+## 7. Đề bài Pha 2 (gợi ý từ nhóm Pha 1)
 
 - Phase 2 - suggestion: [digitalwallet-docs/phase2_suggestion](digitalwallet-docs/phase2_suggestion.md)
 ### 7.1. Về Business

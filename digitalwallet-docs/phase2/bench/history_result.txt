@@ -1,0 +1,6 @@
+case|schema|rows_returned|median_ms
+P1: full history, OR filter|p1 indexes|20000|52.2
+P2: first page|p1 indexes|21|19.8
+P2: first page|p2 indexes|21|0.442
+P2: page at row ~10,000, row-constructor cursor|p2 indexes|21|8.41
+P2: page at row ~10,000, range cursor|p2 indexes|21|0.429
