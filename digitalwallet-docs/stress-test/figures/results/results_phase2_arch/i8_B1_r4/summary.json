@@ -1,0 +1,140 @@
+{
+  "total_requests": 64322,
+  "duration_sec": 600.0,
+  "throughput_rps": 107.203,
+  "success": 64322,
+  "failure": 0,
+  "violation": 0,
+  "success_rate": 1.0,
+  "failure_rate": 0.0,
+  "violation_rate": 0.0,
+  "conflict_409": 0,
+  "transient_mismatch": 0,
+  "duplicate_charged": 0,
+  "double_spend": 0,
+  "latency_ms": {
+    "count": 64322,
+    "avg": 21.163,
+    "p50": 20.56,
+    "p95": 42.18,
+    "p99": 130.251,
+    "max": 280.42
+  },
+  "latency_by_request": {
+    "createWallet": {
+      "count": 200,
+      "avg": 24.198,
+      "p50": 21.895,
+      "p95": 40.058,
+      "p99": 64.627,
+      "max": 73.02
+    },
+    "linkBank": {
+      "count": 1431,
+      "avg": 24.197,
+      "p50": 22.08,
+      "p95": 41.29,
+      "p99": 58.76,
+      "max": 95.25
+    },
+    "login": {
+      "count": 419,
+      "avg": 140.331,
+      "p50": 135.66,
+      "p95": 167.589,
+      "p99": 208.391,
+      "max": 276.78
+    },
+    "register": {
+      "count": 200,
+      "avg": 162.03,
+      "p50": 156.77,
+      "p95": 195.383,
+      "p99": 224.632,
+      "max": 237.91
+    },
+    "topUp": {
+      "count": 13782,
+      "avg": 26.053,
+      "p50": 23.81,
+      "p95": 42.26,
+      "p99": 66.924,
+      "max": 260.6
+    },
+    "transfer": {
+      "count": 18775,
+      "avg": 27.814,
+      "p50": 25.44,
+      "p95": 46.52,
+      "p99": 74.433,
+      "max": 280.42
+    },
+    "viewAccounts": {
+      "count": 4695,
+      "avg": 6.295,
+      "p50": 5.09,
+      "p95": 12.042,
+      "p99": 27.801,
+      "max": 68.38
+    },
+    "viewBalance": {
+      "count": 11165,
+      "avg": 4.215,
+      "p50": 3.39,
+      "p95": 8.246,
+      "p99": 18.42,
+      "max": 49.25
+    },
+    "viewHistory": {
+      "count": 3142,
+      "avg": 7.78,
+      "p50": 6.5,
+      "p95": 13.584,
+      "p99": 29.373,
+      "max": 93.22
+    },
+    "withdraw": {
+      "count": 10513,
+      "avg": 23.615,
+      "p50": 21.46,
+      "p95": 40.12,
+      "p99": 66.499,
+      "max": 251.7
+    }
+  },
+  "by_request": {
+    "register": {
+      "success": 200
+    },
+    "login": {
+      "success": 419
+    },
+    "linkBank": {
+      "success": 1431
+    },
+    "viewAccounts": {
+      "success": 4695
+    },
+    "viewBalance": {
+      "success": 11165
+    },
+    "topUp": {
+      "success": 13782
+    },
+    "transfer": {
+      "success": 18775
+    },
+    "withdraw": {
+      "success": 10513
+    },
+    "viewHistory": {
+      "success": 3142
+    },
+    "createWallet": {
+      "success": 200
+    }
+  },
+  "failures": [],
+  "violations": [],
+  "v2_samples": {}
+}

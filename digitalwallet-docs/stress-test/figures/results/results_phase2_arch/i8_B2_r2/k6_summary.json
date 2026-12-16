@@ -1,0 +1,264 @@
+{
+    "setup_data": {
+        "startTime": 1797444309825,
+        "testEndTime": 1797444909825,
+        "receivingWalletNumbers": [
+            "227570041130",
+            "689049671191",
+            "501578124347",
+            "150709290821",
+            "653735156883",
+            "937335593224",
+            "346874094692",
+            "531109808633",
+            "823383175218",
+            "132835408826",
+            "865987953032",
+            "342025868100",
+            "626256593878",
+            "864210227583",
+            "707947077273",
+            "587952967026",
+            "868908411613",
+            "539791139807",
+            "541231694822",
+            "263868815162",
+            "132371930274",
+            "405756527162",
+            "915683865136",
+            "260007308143",
+            "937561551973",
+            "439138850189",
+            "983447839295",
+            "153685061058",
+            "657622547979",
+            "384047139027",
+            "841446805858",
+            "115752240454",
+            "215398018479",
+            "841038642318",
+            "267301858847",
+            "968043603745",
+            "152896097656",
+            "680015150839",
+            "851649430202",
+            "461491819279",
+            "158943961278",
+            "443582409895",
+            "385978379541",
+            "240821247810",
+            "243368321597",
+            "838034868855",
+            "936601555329",
+            "418108442020",
+            "357168169922",
+            "141915645799"
+        ],
+        "runId": "mxqfxep70388"
+    },
+    "root_group": {
+        "checks": {
+            "register_status": {
+                "passes": 200,
+                "fails": 0,
+                "name": "register_status",
+                "path": "::register_status",
+                "id": "34bb0434c298ea21063f05c6b8b2bbc2"
+            },
+            "login_status": {
+                "id": "b5ca5b0722d53d4efdd33fe5abe5887b",
+                "passes": 419,
+                "fails": 0,
+                "name": "login_status",
+                "path": "::login_status"
+            },
+            "linkBank_status": {
+                "name": "linkBank_status",
+                "path": "::linkBank_status",
+                "id": "9e034750be9ae57896cd78d2287cc505",
+                "passes": 1431,
+                "fails": 0
+            },
+            "viewBalance_status": {
+                "name": "viewBalance_status",
+                "path": "::viewBalance_status",
+                "id": "27651ac6c9052dd32978b92a9e07f937",
+                "passes": 11167,
+                "fails": 0
+            },
+            "viewAccounts_status": {
+                "name": "viewAccounts_status",
+                "path": "::viewAccounts_status",
+                "id": "ace7b74c2ed9cc8f155f50f798ee3d1f",
+                "passes": 4689,
+                "fails": 0
+            },
+            "topUp_status": {
+                "name": "topUp_status",
+                "path": "::topUp_status",
+                "id": "8ffb3aa1f73bb1454d11c39ca4d87d25",
+                "passes": 13788,
+                "fails": 0
+            },
+            "transfer_status": {
+                "path": "::transfer_status",
+                "id": "b5f91a3d347519dc1c691d5499ecf4c8",
+                "passes": 18756,
+                "fails": 0,
+                "name": "transfer_status"
+            },
+            "withdraw_status": {
+                "name": "withdraw_status",
+                "path": "::withdraw_status",
+                "id": "c4df2f4933b2e17ccc08a4c1ca82aeae",
+                "passes": 10511,
+                "fails": 0
+            },
+            "viewHistory_status": {
+                "name": "viewHistory_status",
+                "path": "::viewHistory_status",
+                "id": "5fbadef8fad0be79817b92164d003b3c",
+                "passes": 3141,
+                "fails": 0
+            },
+            "createWallet_status": {
+                "fails": 0,
+                "name": "createWallet_status",
+                "path": "::createWallet_status",
+                "id": "997c41f07b4bec58b1d68c6bed5d094c",
+                "passes": 200
+            }
+        },
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {}
+    },
+    "metrics": {
+        "vus": {
+            "value": 1,
+            "min": 0,
+            "max": 200
+        },
+        "http_req_receiving": {
+            "max": 36.374195,
+            "p(90)": 0.31340950000000006,
+            "p(95)": 0.5202782499999999,
+            "avg": 0.20942405968782865,
+            "min": 0.032932,
+            "med": 0.139026
+        },
+        "http_req_failed": {
+            "passes": 4251,
+            "fails": 60201,
+            "value": 0.06595606032396202
+        },
+        "http_req_blocked": {
+            "avg": 0.018946360407745277,
+            "min": 0.002982,
+            "med": 0.010566,
+            "max": 5.088429,
+            "p(90)": 0.013880900000000002,
+            "p(95)": 0.022515749999999956
+        },
+        "http_req_tls_handshaking": {
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "http_req_waiting": {
+            "max": 3084.284339,
+            "p(90)": 39.0892645,
+            "p(95)": 49.541494799999995,
+            "avg": 24.08254336082693,
+            "min": 1.821743,
+            "med": 22.1964
+        },
+        "data_sent": {
+            "count": 31596539,
+            "rate": 50912.75769323724
+        },
+        "iteration_duration": {
+            "p(95)": 595019.2716174,
+            "avg": 541550.4716780205,
+            "min": 481502.349008,
+            "med": 541728.816964,
+            "max": 603482.733612,
+            "p(90)": 589314.1584587999
+        },
+        "data_received": {
+            "count": 56852672,
+            "rate": 91608.96748055518
+        },
+        "req_duration_ms": {
+            "max": 418.979391,
+            "p(90)": 39.16988480000002,
+            "p(95)": 49.29620924999993,
+            "avg": 23.571747615688306,
+            "min": 1.943484,
+            "med": 22.391451
+        },
+        "unexpected_failure": {
+            "passes": 0,
+            "fails": 64302,
+            "value": 0
+        },
+        "http_req_duration": {
+            "avg": 24.347066878110752,
+            "min": 1.943484,
+            "med": 22.4206255,
+            "max": 3084.395881,
+            "p(90)": 39.3962394,
+            "p(95)": 50.015141749999984
+        },
+        "http_req_duration{expected_response:true}": {
+            "avg": 24.009743284962006,
+            "min": 1.943484,
+            "med": 22.291786,
+            "max": 3084.395881,
+            "p(90)": 38.483814,
+            "p(95)": 49.172513
+        },
+        "http_req_connecting": {
+            "p(95)": 0,
+            "avg": 0.004880728449078391,
+            "min": 0,
+            "med": 0,
+            "max": 4.949902,
+            "p(90)": 0
+        },
+        "checks": {
+            "passes": 64302,
+            "fails": 0,
+            "value": 1
+        },
+        "http_reqs": {
+            "count": 64452,
+            "rate": 103.85406638507231
+        },
+        "http_req_sending": {
+            "max": 16.657882,
+            "p(90)": 0.06827989999999999,
+            "p(95)": 0.084291,
+            "avg": 0.05509945759635106,
+            "min": 0.010275,
+            "med": 0.045389
+        },
+        "request_outcome": {
+            "count": 64302,
+            "rate": 103.61236542997766
+        },
+        "vus_max": {
+            "value": 200,
+            "min": 200,
+            "max": 200
+        },
+        "iterations": {
+            "count": 200,
+            "rate": 0.32226794012620963
+        }
+    }
+}

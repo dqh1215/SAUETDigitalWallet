@@ -1,0 +1,129 @@
+{
+  "total_requests": 55175,
+  "duration_sec": 599.0,
+  "throughput_rps": 92.112,
+  "success": 55175,
+  "failure": 0,
+  "violation": 0,
+  "success_rate": 1.0,
+  "failure_rate": 0.0,
+  "violation_rate": 0.0,
+  "conflict_409": 0,
+  "transient_mismatch": 0,
+  "duplicate_charged": 0,
+  "double_spend": 0,
+  "latency_ms": {
+    "count": 55175,
+    "avg": 24.767,
+    "p50": 23.65,
+    "p95": 48.593,
+    "p99": 134.713,
+    "max": 743.8
+  },
+  "latency_by_request": {
+    "linkBank": {
+      "count": 1450,
+      "avg": 29.025,
+      "p50": 25.595,
+      "p95": 53.743,
+      "p99": 77.161,
+      "max": 265.34
+    },
+    "login": {
+      "count": 426,
+      "avg": 142.466,
+      "p50": 135.295,
+      "p95": 171.65,
+      "p99": 245.105,
+      "max": 743.8
+    },
+    "register": {
+      "count": 200,
+      "avg": 174.039,
+      "p50": 160.38,
+      "p95": 232.531,
+      "p99": 390.64,
+      "max": 509.89
+    },
+    "topUp": {
+      "count": 14418,
+      "avg": 29.653,
+      "p50": 26.4,
+      "p95": 48.833,
+      "p99": 81.937,
+      "max": 425.14
+    },
+    "transfer": {
+      "count": 16653,
+      "avg": 30.034,
+      "p50": 27.12,
+      "p95": 50.59,
+      "p99": 83.006,
+      "max": 487.25
+    },
+    "viewAccounts": {
+      "count": 4686,
+      "avg": 9.049,
+      "p50": 7.13,
+      "p95": 17.97,
+      "p99": 44.515,
+      "max": 258.45
+    },
+    "viewBalance": {
+      "count": 7999,
+      "avg": 6.202,
+      "p50": 4.92,
+      "p95": 12.464,
+      "p99": 26.611,
+      "max": 202.32
+    },
+    "viewHistory": {
+      "count": 3157,
+      "avg": 10.396,
+      "p50": 8.28,
+      "p95": 19.27,
+      "p99": 45.634,
+      "max": 323.29
+    },
+    "withdraw": {
+      "count": 6186,
+      "avg": 28.516,
+      "p50": 25.77,
+      "p95": 46.175,
+      "p99": 77.8,
+      "max": 325.1
+    }
+  },
+  "by_request": {
+    "register": {
+      "success": 200
+    },
+    "login": {
+      "success": 426
+    },
+    "linkBank": {
+      "success": 1450
+    },
+    "viewAccounts": {
+      "success": 4686
+    },
+    "viewBalance": {
+      "success": 7999
+    },
+    "topUp": {
+      "success": 14418
+    },
+    "transfer": {
+      "success": 16653
+    },
+    "viewHistory": {
+      "success": 3157
+    },
+    "withdraw": {
+      "success": 6186
+    }
+  },
+  "failures": [],
+  "violations": [],
+  "v2_samples": {}
+}

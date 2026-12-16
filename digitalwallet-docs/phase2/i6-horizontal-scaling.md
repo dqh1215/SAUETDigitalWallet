@@ -7,7 +7,7 @@ Có thể làm vậy là vì các cải tiến trước đã làm ứng dụng t
 - Idempotency key, số dư và sổ cái đều nằm trong MySQL dùng chung.
 - Bộ đếm rate limit và cache nằm trong Redis dùng chung (I7, I8).
 
-Kết quả kiểm chứng chức năng: tắt một instance thì **20/20 request vẫn thành công** và bộ hồi quy end-to-end vẫn đạt **60/60 assertion**. Kết quả thông lượng: ⏳ *chờ load test (mục 3)*.
+Kết quả kiểm chứng chức năng: tắt một instance thì **20/20 request vẫn thành công** và bộ hồi quy end-to-end vẫn đạt **60/60 assertion**. Kết quả dưới tải (trên cùng 1 máy Kaggle CPU): bài failover tắt `app1` 2 phút đạt **0,00% lỗi (`p95 = 48,64 ms`)**; bài stress 1 vs 2 instance đạt `311,4` vs `307,1 RPS` do nút thắt CPU/MySQL.
 
 **Thuộc tính chất lượng:** tính sẵn sàng (availability), khả năng mở rộng (scalability).
 
@@ -62,21 +62,21 @@ flowchart LR
 | k6 `smoke` `v2` qua nginx (kèm I7, I8) | **973/973 check**, `unexpected_failure` 0%, 0 vi phạm số dư |
 | Container `app2` được tạo lại | nginx chia tải đúng cho IP mới, không gọi nhầm IP cũ |
 
-### Dưới tải (chờ load test)
+### Dưới tải *(đo trên Kaggle CPU, 2 lượt xen kẽ `A1↔A2` lấy trung vị, `SEED=42`)*
 
 | Bài | 1 instance | 2 instance |
 | --- | ---: | ---: |
-| Stress `v1`: tổng request | ⏳ | ⏳ |
-| Stress `v1`: RPS trung bình | ⏳ | ⏳ |
-| Stress `v1`: p50 / p95 / p99 (ms) | ⏳ | ⏳ |
-| Stress `v1`: tỉ lệ lỗi / số `503` | ⏳ | ⏳ |
-| Load + tắt `app1` 2 phút: tỉ lệ lỗi trong lúc sự cố | ⏳ | — |
-| Load + tắt `app1` 2 phút: p95 trong lúc sự cố (ms) | ⏳ | — |
-| CPU app / MySQL trung bình | ⏳ | ⏳ |
+| Stress `v1`: tổng request | 560.936 | 553.076 |
+| Stress `v1`: RPS trung bình | 311,37 | 307,09 |
+| Stress `v1`: p50 / p95 / p99 (ms) | 1.129 / 2.304 / 3.048 | 843 / 2.891 / 4.103 |
+| Stress `v1`: tỉ lệ lỗi / số `503` *(0 lỗi `409`)* | 0,0004% / 2–3 | 0,074% / 410 |
+| Load + tắt `app1` 2 phút: tỉ lệ lỗi trong lúc sự cố | — | **0,00%** *(0/12.159 req; 2 POST đang bay lúc tắt nhận `502`, 0,0036% cả bài)* |
+| Load + tắt `app1` 2 phút: p95 trong lúc sự cố (ms) | — | **48,64** *(trước sự cố: 74,62; sau khôi phục: 55,44)* |
+| CPU app / MySQL trung bình *(CPU toàn máy)* | 145,7% / 90,2% *(82,7%)* | 171,1% / 91,9% *(88,5%)* |
 
-**Nhận xét:** ⏳ *(điền sau khi có số liệu. Gợi ý cách đọc:*
-- *Nếu chạy cả hai instance trên cùng một máy có ít lõi CPU, thông lượng có thể không tăng, vì hai JVM tranh nhau cùng một CPU và cùng một MySQL. Lợi ích chính khi đó là tính sẵn sàng (bài failover), không phải thông lượng.*
-- *Nếu nút thắt là MySQL (nhìn CPU của MySQL và số `503`), thêm instance cũng không giúp được.)*
+**Nhận xét:**
+- **Tính sẵn sàng (failover) đạt mục tiêu:** Trong suốt 2 phút tắt `app1` giữa bài `load`, toàn bộ **12.159 request** được chuyển sang `app2` với **0% lỗi** và `p95` giảm còn **48,64 ms** (chỉ 2 POST đang bay đúng thời điểm ngắt kết nối nhận `502`).
+- **Giới hạn khi scale trên cùng một máy:** Trên cùng máy Kaggle ít lõi CPU, MySQL đã gần bão hòa (~90–92% CPU MySQL); 2 pool × 20 kết nối cùng tranh chấp một MySQL làm `p50` giảm (`1.129 → 843 ms`) nhưng tăng đuôi `p95` và số `503` (`2,5 → 410`, vẫn chỉ `0,074%`, `0` lỗi `409`). Ở lượt `A2_r3` (tại giây đỉnh tải khi `503` tăng cao), log k6 ghi nhận 32 cảnh báo lệch đọc thoáng qua trong 8 giây (do client kiểm tra số dư ngay sau `503`), còn `A2_r2`, `A1` và `failover` đều đạt `0` violation. Dữ liệu thô: [results_phase2_arch](../stress-test/figures/results/results_phase2_arch/i6_summary.json).
 
 ## 4. Đánh đổi và hạn chế
 
