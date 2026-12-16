@@ -80,4 +80,4 @@ Chi tiết từng bộ test: [endpoint-test-results.md](../testing/endpoint-test
 ## 4. Đánh đổi và hạn chế
 
 - **Fail-fast làm việc khởi động khắt khe hơn.** Quên đặt `APP_JWT_SECRET` hoặc quên chạy migration thì app không lên. Đây là chủ đích: một lỗi cấu hình lộ ra ngay lúc triển khai thì tốt hơn chạy với khóa yếu hoặc schema lệch.
-- **Chưa có giới hạn tần suất request (rate limiting)** và chưa có metrics hay giám sát tập trung. Xem README, mục Hướng phát triển.
+- Rate limiting được bổ sung ở [I7](i7-rate-limiting.md). Chưa có metrics hay giám sát tập trung (Actuator, Prometheus/Grafana).

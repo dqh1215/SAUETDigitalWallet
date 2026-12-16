@@ -293,102 +293,17 @@ Body lỗi có dạng `{timestamp, status, error, message, path, errors}`; clien
 
 ## 5. Kết quả & Đánh giá Pha 2
 
-Mỗi cải tiến có một báo cáo riêng gồm: thay đổi so với Pha 1, cách đo, số liệu trước/sau, nhận xét, đánh đổi và hạn chế.
+Các bài stress test Pha 2 chạy trên **Kaggle CPU**, dùng cùng kịch bản tăng tải 30 phút (`--seed 42`) như mốc Pha 1. Sau mỗi bài đều **kiểm toán trực tiếp MySQL**: không ví nào âm, không ví nào lệch sổ cái. Các cải tiến I6–I8 được đo A/B trên cùng một bản build, chỉ đổi cờ cấu hình (`APP_CACHE_ENABLED`, `APP_RATELIMIT_ENABLED`) hoặc số instance. Báo cáo tải đầy đủ: [Report_v2.md](digitalwallet-docs/stress-test/Report_v2.md).
 
 | Cải tiến | Nội dung đánh giá | Kết quả chính (Trước → Sau) | Báo cáo chi tiết |
 | :-: | :--- | :--- | :--- |
-| **I1** | Idempotency-Key (UC1) | 20 request song song cùng key: **20 → 1** giao dịch, 19 request nhận lại đúng giao dịch gốc (0 lỗi)<br/>Stress 30 phút: `duplicate_charged` **0**; giao dịch khớp 1:1 với key (688.387) | [i1-idempotency.md](digitalwallet-docs/phase2/i1-idempotency.md) |
-| **I2** | Cập nhật số dư nguyên tử (UC2) | Lỗi `409`: **1.119 → 0**<br/>Tổng request trong 30 phút: **315.555 → 505.192 (+60,1%)**<br/>`double_spend` **0**; số dư 100, hai lệnh 60 song song → đúng 1 thành công | [i2-concurrency.md](digitalwallet-docs/phase2/i2-concurrency.md) |
-| **I3** | Phân trang keyset & index | Lịch sử của ví có 20.000 giao dịch: **52,2 ms → 0,44 ms** trong MySQL; số dòng đọc **200.000 → 42**; trang sâu nhanh như trang đầu | [i3-history-pagination.md](digitalwallet-docs/phase2/i3-history-pagination.md) |
-| **I4** | Nhiều ví VND/USD | Stress `v2`: 1.300 ví, 359.511 giao dịch, **0** ví âm, **0** lệch sổ cái; chuyển VND→USD bị chặn | [i4-multi-wallet.md](digitalwallet-docs/phase2/i4-multi-wallet.md) |
-| **I5** | Xử lý lỗi, vận hành, bảo mật | 5/5 ca FAIL của baseline Pha 1 đã sửa (`500`/`200` → `400`); **280/280** test; Newman **60/60** assertion | [i5-reliability-security.md](digitalwallet-docs/phase2/i5-reliability-security.md) |
-| **I6** | nginx + 2 instance | Tắt 1 instance: **20/20** request vẫn thành công, Newman **60/60**; k6 `smoke` `v2` qua nginx **973/973** check<br/>Thông lượng 1 vs 2 instance, lỗi khi failover dưới tải: ⏳ | [i6-horizontal-scaling.md](digitalwallet-docs/phase2/i6-horizontal-scaling.md) |
-| **I7** | Rate limiting dùng chung | 60 request dồn từ 1 user qua 2 instance: **20 × `200` / 40 × `429`** (giới hạn đúng toàn hệ thống); Redis chết: request vẫn qua, khoảng 6 ms<br/>p95 của user bình thường khi có kẻ lạm dụng: ⏳ | [i7-rate-limiting.md](digitalwallet-docs/phase2/i7-rate-limiting.md) |
-| **I8** | Redis cache đọc | 200 vòng ghi rồi đọc ngay qua 2 instance: **0** lần đọc ra số dư cũ; test race đọc–ghi đạt; khoảng 80% hit ở smoke<br/>p95 đọc và số truy vấn MySQL bật/tắt cache: ⏳ | [i8-read-cache.md](digitalwallet-docs/phase2/i8-read-cache.md) |
+| **I1** | Idempotency Key (UC1) | 20 request cùng key: **20 → 1** giao dịch; `duplicate_charged` **0** | [i1-idempotency.md](digitalwallet-docs/phase2/i1-idempotency.md) |
+| **I2** | Conditional UPDATE & thứ tự khóa (UC2) | Lỗi `409`: **1.119 → 0**; thông lượng **+60%** | [i2-concurrency.md](digitalwallet-docs/phase2/i2-concurrency.md) |
+| **I3** | Phân trang keyset & index | Lịch sử 20.000 GD: **52 ms → 0,44 ms** | [i3-history-pagination.md](digitalwallet-docs/phase2/i3-history-pagination.md) |
+| **I4** | Nhiều ví VND/USD | 1.300 ví, 359.511 GD: **0** lệch sổ cái | [i4-multi-wallet.md](digitalwallet-docs/phase2/i4-multi-wallet.md) |
+| **I5** | Xử lý lỗi & bảo mật | Ca lỗi baseline: **5 → 0**; **280/280** test | [i5-reliability-security.md](digitalwallet-docs/phase2/i5-reliability-security.md) |
+| **I6** | nginx + 2 instance | Tắt 1 instance: **20/20** request vẫn thành công; thông lượng: ⏳ | [i6-horizontal-scaling.md](digitalwallet-docs/phase2/i6-horizontal-scaling.md) |
+| **I7** | Rate limiting (Redis) | 60 request dồn từ 1 user: **20 qua, 40 bị `429`**; p95 user thường: ⏳ | [i7-rate-limiting.md](digitalwallet-docs/phase2/i7-rate-limiting.md) |
+| **I8** | Redis cache-aside | **0** lần đọc ra số dư cũ; p95 đọc: ⏳ | [i8-read-cache.md](digitalwallet-docs/phase2/i8-read-cache.md) |
 
-Các ô ⏳ được điền từ load test theo [loadtest-plan-i6-i8.md](digitalwallet-docs/phase2/loadtest-plan-i6-i8.md). Plan này đo A/B trên cùng một bản build, chỉ đổi cờ cấu hình hoặc số instance.
-
-### 5.1. Stress test Pha 1 vs Pha 2
-
-![Stress test 30 phút: Pha 1 vs Pha 2](digitalwallet-docs/phase2/figures/i2-stress.png)
-
-Cùng kịch bản tăng tải 10 bậc trong 30 phút (tới 600 VU / 1.000 RPS), `--seed 42`, cùng loại máy Kaggle. `v1` là workload của Pha 1 (có thêm `Idempotency-Key`). `v2` thêm ví USD, gửi lặp (UC1) và chi song song (UC2).
-
-| Phiên bản / Kịch bản | Hạ tầng | Tổng request | RPS | Thành công | `p50 / p95` (ms) | Lỗi `409` | Kiểm toán DB thực |
-| :-- | :-- | --: | --: | --: | --: | --: | :-- |
-| **Pha 1** (`stress`, `v1`) | 1 máy Kaggle | 315.555 | ~175 | 99,65% | - | **1.119** | 0 vi phạm *(báo cáo Pha 1)* |
-| **Pha 2** (`smoke`, `v2`) | 2 máy (Ngrok) | 939 | 5,25 | **100%** | 92,8 / 152,8 | **0** | 0 vi phạm trên k6 |
-| **Pha 2** (`load` 10 phút, `v1`) | 2 máy (Ngrok) | 29.242 | 48,82 | 98,64% *(397 lỗi kết nối Ngrok)* | 83,7 / 113,3 | **0** | 0 vi phạm trên k6 |
-| **Pha 2** (`stress`, `v1`) | 1 máy Kaggle | **505.192** *(+60,1%)* | **280,20** | **99,998%** | 1.279 / 2.823 | **0** | **0** (328.876 GD, 700 ví) |
-| **Pha 2** (`stress`, `v2`) | 1 máy Kaggle | **636.156** | **353,22** | **99,9994%** | 913,7 / 2.216 | **0** | **0** (359.511 GD, 1.300 ví) |
-
-**Nhận xét:**
-- **Lỗi 409 biến mất là nhờ thiết kế, không phải nhờ thêm phần cứng.** Pha 1 từ chối mọi request đến sau trên cùng một ví. Pha 2 cho chúng chờ khóa dòng rồi xử lý đúng.
-- **Thông lượng tăng vì không còn làm lại.** Mỗi lệnh chỉ cần một câu `UPDATE`; không còn lượt bị `409` rồi client phải gửi lại.
-- **Độ trễ cao ở đỉnh (p95 2,2–2,8 s) là do CPU bão hòa.** k6 và app chạy chung một máy (CPU tối đa 100%). Khi tách 2 máy ở bài `load`, p95 là 113 ms. Bài stress phải chạy trên 1 máy vì Ngrok Free cắt 59% kết nối ở tải cao.
-- **9 + 4 request lỗi** ở đỉnh 1.000 RPS là do hết kết nối DB. Từ PR #33 các request này nhận `503` kèm `Retry-After` thay vì `500`.
-
-Báo cáo tải đầy đủ (biểu đồ CPU, RAM, luồng MySQL, cách tái lập): [Report_v2.md](digitalwallet-docs/stress-test/Report_v2.md). Hướng dẫn chạy: [digitalwallet-stress-test/README.md](digitalwallet-stress-test/README.md).
-
-### 5.2. Biểu đồ stress test Pha 2
-
-![Pha 2 Stress V2 - Tổng quan kết quả|303](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v2/plots/pie_overall.png)
-![Pha 2 Stress V2 - Thành công theo giây](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v2/plots/count_success.png)
-![Pha 2 Stress V1 - Thất bại theo giây](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v1/plots/count_failure.png)
-![Pha 2 Stress V1 - CPU](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v1/plots/system_cpu.png)
-![Pha 2 Stress V2 - MySQL Threads](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v2/plots/system_mysql_threads.png)
-
-### 5.3. Kiểm thử chức năng
-
-| Bộ kiểm thử | Phạm vi | Kết quả |
-| :--- | :--- | :--- |
-| JUnit | Unit, endpoint (MockMvc), tích hợp MySQL thật (đồng thời UC1/UC2, phân trang, tầng lưu trữ), tích hợp Redis thật (rate limit dùng chung, cache, race đọc–ghi) | **280 / 280 PASS** |
-| Newman | 42 request end-to-end trên Docker stack thật | **60 / 60 assertion** |
-| Benchmark truy vấn lịch sử | `EXPLAIN ANALYZE`, 200.000 giao dịch | [digitalwallet-docs/phase2/bench/](digitalwallet-docs/phase2/bench/) |
-
-Chi tiết từng ca: [endpoint-test-results.md](digitalwallet-docs/testing/endpoint-test-results.md).
-
-### 5.4. Mốc Pha 1 (trước cải tiến)
-
-Bài Stress Test Pha 1 chạy trong 30 phút, tăng tải qua 10 bậc (mỗi bậc thêm 200 tài khoản và 100 RPS) với tổng cộng **315,555 requests**.
-
-| Chỉ số        | Số lượng | Tỷ lệ  | Nhận xét                                                   |
-| :------------ | :------- | :----- | :--------------------------------------------------------- |
-| Tổng request  | 315,555  | 100%   | 10 bậc tăng tải liên tục trong 30 phút                     |
-| Thành công    | 314,436  | 99.65% | Hệ thống duy trì thông lượng ổn định                       |
-| Thất bại      | 1,119    | 0.35%  | 100% là `409 Conflict` ở API `transfer` do tranh chấp khóa |
-| Vi phạm số dư | 0        | 0.00%  | Toàn vẹn dữ liệu tuyệt đối, không xảy ra sai lệch số dư    |
-
-**Biểu đồ Pha 1:**
-![Phân bố kết quả tổng thể|303](digitalwallet-docs/stress-test/figures/results/results_final/stress/plots/pie_overall.png)
-![Số lượng request thành công](digitalwallet-docs/stress-test/figures/results/results_final/stress/plots/count_success.png)
-![Số lượng request thất bại](digitalwallet-docs/stress-test/figures/results/results_final/stress/plots/count_failure.png)
-![Mức độ sử dụng CPU](digitalwallet-docs/stress-test/figures/results/results_final/stress/plots/system_cpu.png)
-![Mức độ sử dụng RAM](digitalwallet-docs/stress-test/figures/results/results_final/stress/plots/system_ram.png)
-![Luồng thực thi MySQL](digitalwallet-docs/stress-test/figures/results/results_final/stress/plots/system_mysql_threads.png)
-
----
-
-## 6. Hạn chế & Hướng phát triển
-
-| Hạn chế | Hướng xử lý |
-| :--- | :--- |
-| Bài stress chạy k6 chung máy với app, mỗi cấu hình chạy một lượt | Tách k6 sang máy hoặc lõi CPU riêng (ghim CPU), chạy nhiều lượt rồi lấy trung vị |
-| Một ví "nóng" nhận rất nhiều lệnh cùng lúc vẫn bị xử lý tuần tự (khóa dòng là cố ý) | Hàng đợi theo ví (Queue-Based Load Leveling), chấp nhận xử lý bất đồng bộ và đổi hợp đồng API sang `202` + tra trạng thái |
-| MySQL vẫn là một điểm duy nhất và là nút thắt chung của 2 instance | Read replica cho các truy vấn đọc, DB có dự phòng; nginx cũng cần dự phòng khi triển khai thật |
-| Chưa có metrics và giám sát tập trung | Actuator + Prometheus/Grafana: theo dõi p95, số kết nối Hikari đang dùng, tỉ lệ `409`/`429`/`503`, tỉ lệ cache hit |
-| Migration chạy bằng script init của MySQL | Flyway để quản lý phiên bản schema |
-| Rate limit dùng cửa sổ cố định (cho phép tối đa gấp đôi giới hạn ở ranh giới hai cửa sổ) | Sliding window hoặc token bucket bằng Lua trên Redis |
-
----
-
-## 7. Đề bài Pha 2 (gợi ý từ nhóm Pha 1)
-
-- Phase 2 - suggestion: [digitalwallet-docs/phase2_suggestion](digitalwallet-docs/phase2_suggestion.md)
-### 7.1. Về Business
-
-- Thay đổi quan hệ giữa User và Wallet thành 1 - N để một User có thể quản lý nhiều ví (ví USD, VNĐ,...)
-### 7.2. Về một số use-cases liên quan tới race condition
-
-- Use-case 1: Khi yêu cầu data từ frontend được gửi nhiều lần, back-end trả về kết quả giống nhau cho những request này. Vậy vấn đề mình gợi ý để các bạn giải quyết là làm sao cho khi thanh toán được khởi tạo, hệ thống payment cần trừ tiền đúng 1 lần để sao cho một message với cùng một nội dung thì được gửi đúng 1 lần tới user.
-- Use-case 2: Số dư hiện tại của User là N, User thực hiện cùng lúc hai request chuyển tiền với lần lượt số tiền là A và B (A + B > N). Cả hai request đều đọc số dư N trước khi bất kỳ request nào cập nhật dữ liệu ==> Cả hai đều nghĩ giao dịch hợp lệ. Vậy các bạn phải giải quyết vấn đề nếu một trong hai transaction thành công trước thì transaction còn lại phải bị từ chối.
+> Báo cáo kiểm thử tải Pha 1 (baseline, 315.555 request trong 30 phút, 1.119 lỗi `409 Conflict`): [digitalwallet-docs/stress-test/Report.md](digitalwallet-docs/stress-test/Report.md).

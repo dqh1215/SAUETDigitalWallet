@@ -35,7 +35,7 @@ Kết quả kiểm chứng:
 | Redis thật (`RedisRateLimitAdapterTest`) | **2 adapter (mô phỏng 2 instance) gửi song song 100 request, giới hạn 30: đúng 30 request được nhận**. Khóa luôn có TTL. Redis chết thì cho qua, và 100 lần gọi tiếp theo không chạm Redis (< 200 ms) |
 | Circuit (`RedisCircuitTest`) | Lỗi đầu tiên mở circuit; hết thời gian chờ thì đóng lại |
 | Stack thật (nginx + 2 app + Redis) | Gửi dồn 60 request từ một user; tắt Redis rồi gửi request và chạy Newman |
-| Dưới tải | [loadtest-plan-i6-i8.md](loadtest-plan-i6-i8.md), bài C |
+| Dưới tải | Bài `load` với `APP_RATELIMIT_ENABLED` tắt/bật, có và không có một user gửi 150 req/s |
 
 ## 3. Kết quả
 
