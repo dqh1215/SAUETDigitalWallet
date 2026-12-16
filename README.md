@@ -177,17 +177,32 @@ Các endpoint nhận `?walletId=` tùy chọn. Ba lệnh `POST` **bắt buộc h
 - **Báo cáo Pha 1 (mốc đối chứng):** [digitalwallet-docs/stress-test/Report.md](digitalwallet-docs/stress-test/Report.md)
 - **Hướng dẫn thiết lập:** [digitalwallet-stress-test/README.md](digitalwallet-stress-test/README.md)
 
-### 4.1. So sánh nhanh Pha 1 vs Pha 2 (Stress Test 30 phút, `--seed 42`)
+### 4.1. So sánh kết quả kiểm thử tải Pha 1 vs Pha 2 (`--seed 42`)
 
-| Phiên bản / Kịch bản | Hạ tầng | Tổng request | Thành công | Lỗi `409` | Kiểm toán DB thực (`full_dump.sql`) |
-| :-- | :-- | --: | --: | --: | :-- |
-| **Pha 1** (`stress`, `v1`) | 1 máy Kaggle | 315,555 | 99.65% | **1,119** | 0 vi phạm *(báo cáo Pha 1)* |
-| **Pha 2** (`smoke`, `v2`) | 2 máy (Ngrok) | 939 | **100%** | **0** | `0` violation trên k6 |
-| **Pha 2** (`load` 10p, `v1`) | 2 máy (Ngrok) | 29,242 | 98.64% *(397 lỗi kết nối Ngrok)* | **0** | `0` violation trên k6 |
-| **Pha 2** (`stress`, `v1`) | 1 máy Kaggle | **505,192** *(+60.1%)* | **99.998%** *(9 timeout Hikari `500`)* | **0** | **0** k6 & DB thực (`328,876` GD, `700` ví) |
-| **Pha 2** (`stress`, `v2`) | 1 máy Kaggle | **636,156** | **99.9994%** *(4 timeout Hikari `500`)* | **0** | **0** k6 & DB thực (`359,511` GD, `1,300` ví) |
+| Phiên bản / Kịch bản | Hạ tầng | Tổng request | RPS | Thành công | `p50 / p95` (ms) | Lỗi `409` | Kiểm toán DB thực (`full_dump.sql`) |
+| :-- | :-- | --: | --: | --: | --: | --: | :-- |
+| **Pha 1** (`stress`, `v1`) | 1 máy Kaggle | 315,555 | ~175 | 99.65% | - | **1,119** | 0 vi phạm *(báo cáo Pha 1)* |
+| **Pha 2** (`smoke`, `v2`) | 2 máy (Ngrok) | 939 | 5.25 | **100%** | 92.8 / 152.8 | **0** | `0` violation trên k6 |
+| **Pha 2** (`load` 10p, `v1`) | 2 máy (Ngrok) | 29,242 | 48.82 | 98.64% *(397 lỗi kết nối Ngrok)* | 83.7 / 113.3 | **0** | `0` violation trên k6 |
+| **Pha 2** (`stress`, `v1`) | 1 máy Kaggle | **505,192** *(+60.1%)* | **280.20** | **99.998%** *(9 timeout Hikari `500`)* | 1,279 / 2,823 | **0** | **0** k6 & DB thực (`328,876` GD, `700` ví) |
+| **Pha 2** (`stress`, `v2`) | 1 máy Kaggle | **636,156** | **353.22** | **99.9994%** *(4 timeout Hikari `500`)* | 913.7 / 2,216 | **0** | **0** k6 & DB thực (`359,511` GD, `1,300` ví) |
 
-### 4.2. Chi tiết Pha 1 (mốc lịch sử trước cải tiến)
+- **Xóa bỏ tranh chấp khóa:** Lỗi `409 Conflict` giảm từ **`1,119` (Pha 1)** xuống **`0`** ở cả `stress v1` và `stress v2`.
+- **Tăng thông lượng & toàn vẹn sổ cái:** Ở cùng phần cứng 1 máy Kaggle (`v1`), tổng request tăng **+60.1%** (`315,555 → 505,192`); tổng cộng **`688,387` giao dịch** qua 2 bài Stress 30 phút đạt **`0` ví âm, `0` lệch sổ cái, `0` duplicate_charged, `0` double_spend**.
+- **Lưu ý hạ tầng:** Đã chạy tách 2 máy qua Ngrok ở `smoke` & `load`; lên bài `stress` 30 phút (600 VU / 1.000 RPS), Ngrok Free giới hạn băng thông/kết nối (`59.17%` `EOF` tại edge), nên `stress` được chạy trên 1 máy Kaggle để đối chứng 1:1 với Pha 1.
+
+### 4.2. Biểu đồ kết quả Pha 2 (`stress_v1` & `stress_v2`, 30 phút)
+
+![Pha 2 Stress V1 - Thành công theo giây](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v1/plots/count_success.png)
+![Pha 2 Stress V1 - Thất bại theo giây](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v1/plots/count_failure.png)
+![Pha 2 Stress V1 - CPU](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v1/plots/system_cpu.png)
+![Pha 2 Stress V1 - RAM](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v1/plots/system_ram.png)
+![Pha 2 Stress V1 - MySQL Threads](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v1/plots/system_mysql_threads.png)
+![Pha 2 Stress V2 - Tổng quan kết quả|303](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v2/plots/pie_overall.png)
+![Pha 2 Stress V2 - Thành công theo giây](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v2/plots/count_success.png)
+![Pha 2 Stress V2 - MySQL Threads](digitalwallet-docs/stress-test/figures/results/results_phase2/stress_v2/plots/system_mysql_threads.png)
+
+### 4.3. Chi tiết Pha 1 (mốc lịch sử trước cải tiến)
 
 Bài Stress Test Pha 1 chạy trong 30 phút, tăng tải qua 10 bậc (mỗi bậc thêm 200 tài khoản và 100 RPS) với tổng cộng **315,555 requests**.
 
@@ -198,7 +213,7 @@ Bài Stress Test Pha 1 chạy trong 30 phút, tăng tải qua 10 bậc (mỗi b�
 | Thất bại      | 1,119    | 0.35%  | 100% là `409 Conflict` ở API `transfer` do tranh chấp khóa |
 | Vi phạm số dư | 0        | 0.00%  | Toàn vẹn dữ liệu tuyệt đối, không xảy ra sai lệch số dư    |
 
-### 4.3. Biểu đồ kết quả Pha 1 & Phân tích
+### 4.4. Biểu đồ kết quả Pha 1 & Phân tích
 ![Phân bố kết quả tổng thể|303](digitalwallet-docs/stress-test/figures/results/results_final/stress/plots/pie_overall.png)
 ![Số lượng request thành công](digitalwallet-docs/stress-test/figures/results/results_final/stress/plots/count_success.png)
 ![Số lượng request thất bại](digitalwallet-docs/stress-test/figures/results/results_final/stress/plots/count_failure.png)

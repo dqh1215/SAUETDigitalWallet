@@ -18,7 +18,7 @@ Tiến trình cơ bản sẽ như sau:
 Version note:
     1. Phiên bản hiện tại đang chạy SUT và Test trên cùng một instance (cùng 1 máy), nên có thể xảy ra hiện tượng phần mềm Test chặn tài nguyên của SUT. Việc này thường không dẫn tới kịch bản DDOS, mà sẽ dẫn tới cả 2 hệ thống hoạt động cầm chừng, không theo kịch bản.
 
-Thay đổi cho Pha 2 (đã kiểm tra bằng profile `smoke` với backend Pha 2: 871 request, 0 failure, 0 violation):
+Thay đổi cho Pha 2 (đã xác minh đầy đủ trong [Report_v2.md](../digitalwallet-docs/stress-test/Report_v2.md): Smoke V2 tách 2 máy `939/939` pass; Load V1 tách 2 máy `29,242` req / `0` lỗi 409; Stress V1 `505,192` req / `0` lỗi 409; Stress V2 `636,156` req / `0` lỗi 409 / `0` violation ở cả k6 lẫn MySQL `full_dump.sql`):
     1. **Schema từ migration**: `10_mysql.sh` (DB trống) và `90_reset_db.sh` chạy 4 file trong `digitalwallet-database/` theo thứ tự (`MIGRATIONS` trong `_common.sh`); SUT chạy `ddl-auto=validate`. Gặp DB còn schema Pha 1 thì `10_mysql.sh` dừng và yêu cầu chạy `90_reset_db.sh`.
     2. **Idempotency-Key**: `api.js` gửi một UUID mới cho mỗi lệnh `topUp`/`transfer`/`withdraw` (sinh bằng `k6/crypto`, không dùng `Random` có seed nên chuỗi quyết định MDP giữ nguyên như Pha 1). Muốn mô phỏng client gửi lại, truyền key cũ ở tham số cuối; kết quả trả về có `replayed`.
     3. **Cột `state`** trong log của `register`/`login` và `topUp`/`transfer`/`withdraw` trước đây luôn rỗng do `api.js` bỏ qua tham số; nay đã được ghi.

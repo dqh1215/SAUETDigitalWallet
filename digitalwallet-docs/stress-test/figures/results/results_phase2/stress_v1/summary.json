@@ -1,0 +1,223 @@
+{
+  "total_requests": 505192,
+  "duration_sec": 1803.0,
+  "throughput_rps": 280.195,
+  "success": 505183,
+  "failure": 9,
+  "violation": 0,
+  "success_rate": 0.999982184991053,
+  "failure_rate": 1.7815008947093383e-05,
+  "violation_rate": 0.0,
+  "conflict_409": 0,
+  "transient_mismatch": 0,
+  "duplicate_charged": 0,
+  "double_spend": 0,
+  "latency_ms": {
+    "count": 505192,
+    "avg": 1315.307,
+    "p50": 1279.35,
+    "p95": 2823.242,
+    "p99": 3729.814,
+    "max": 7765.84
+  },
+  "latency_by_request": {
+    "linkBank": {
+      "count": 4469,
+      "avg": 198.664,
+      "p50": 65.54,
+      "p95": 935.644,
+      "p99": 1943.63,
+      "max": 3336.5
+    },
+    "login": {
+      "count": 3510,
+      "avg": 1175.439,
+      "p50": 1215.085,
+      "p95": 2537.996,
+      "p99": 3367.161,
+      "max": 4711.34
+    },
+    "register": {
+      "count": 600,
+      "avg": 215.891,
+      "p50": 177.855,
+      "p95": 458.171,
+      "p99": 738.509,
+      "max": 1179.12
+    },
+    "topUp": {
+      "count": 133776,
+      "avg": 1378.712,
+      "p50": 1343.92,
+      "p95": 2899.117,
+      "p99": 3797.423,
+      "max": 7183.71
+    },
+    "transfer": {
+      "count": 158028,
+      "avg": 1392.178,
+      "p50": 1357.01,
+      "p95": 2926.809,
+      "p99": 3852.283,
+      "max": 7765.84
+    },
+    "viewAccounts": {
+      "count": 43603,
+      "avg": 1251.717,
+      "p50": 1214.7,
+      "p95": 2739.046,
+      "p99": 3640.644,
+      "max": 6331.83
+    },
+    "viewBalance": {
+      "count": 72538,
+      "avg": 1113.757,
+      "p50": 1113.955,
+      "p95": 2370.663,
+      "p99": 3155.268,
+      "max": 6249.44
+    },
+    "viewHistory": {
+      "count": 28989,
+      "avg": 1255.934,
+      "p50": 1217.79,
+      "p95": 2750.858,
+      "p99": 3660.526,
+      "max": 6610.43
+    },
+    "withdraw": {
+      "count": 59679,
+      "avg": 1392.8,
+      "p50": 1356.72,
+      "p95": 2920.451,
+      "p99": 3821.103,
+      "max": 6863.76
+    }
+  },
+  "by_request": {
+    "register": {
+      "success": 600
+    },
+    "login": {
+      "success": 3510
+    },
+    "linkBank": {
+      "success": 4469
+    },
+    "viewBalance": {
+      "success": 72538
+    },
+    "viewAccounts": {
+      "success": 43603
+    },
+    "topUp": {
+      "success": 133774,
+      "failure": 2
+    },
+    "transfer": {
+      "success": 158022,
+      "failure": 6
+    },
+    "viewHistory": {
+      "success": 28988,
+      "failure": 1
+    },
+    "withdraw": {
+      "success": 59679
+    }
+  },
+  "failures": [
+    {
+      "ts": 1797388715.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "500",
+      "label": "failure",
+      "duration_ms": 6269.07,
+      "detail": "{\"timestamp\":\"2026-12-16T02:38:35.937527443\",\"status\":500,\"error\":\"Internal Server Error\",\"message\":\"Internal server error\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797388736.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "500",
+      "label": "failure",
+      "duration_ms": 6325.0,
+      "detail": "{\"timestamp\":\"2026-12-16T02:38:56.504313975\",\"status\":500,\"error\":\"Internal Server Error\",\"message\":\"Internal server error\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797388817.0,
+      "state": "transaction",
+      "request": "topUp",
+      "expected": "200",
+      "actual": "500",
+      "label": "failure",
+      "duration_ms": 7035.62,
+      "detail": "{\"timestamp\":\"2026-12-16T02:40:17.355403471\",\"status\":500,\"error\":\"Internal Server Error\",\"message\":\"Internal server error\",\"path\":\"/api/v1/transactions/topup\"}"
+    },
+    {
+      "ts": 1797389001.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "500",
+      "label": "failure",
+      "duration_ms": 6068.43,
+      "detail": "{\"timestamp\":\"2026-12-16T02:43:21.657167772\",\"status\":500,\"error\":\"Internal Server Error\",\"message\":\"Internal server error\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797389072.0,
+      "state": "confirmation",
+      "request": "viewHistory",
+      "expected": "200",
+      "actual": "500",
+      "label": "failure",
+      "duration_ms": 6196.36,
+      "detail": "{\"timestamp\":\"2026-12-16T02:44:32.59076234\",\"status\":500,\"error\":\"Internal Server Error\",\"message\":\"Internal server error\",\"path\":\"/api/v1/transactions\"}"
+    },
+    {
+      "ts": 1797389096.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "500",
+      "label": "failure",
+      "duration_ms": 6057.41,
+      "detail": "{\"timestamp\":\"2026-12-16T02:44:55.995184945\",\"status\":500,\"error\":\"Internal Server Error\",\"message\":\"Internal server error\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797389204.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "400",
+      "actual": "500",
+      "label": "failure",
+      "duration_ms": 6848.6,
+      "detail": "{\"timestamp\":\"2026-12-16T02:46:44.160380541\",\"status\":500,\"error\":\"Internal Server Error\",\"message\":\"Internal server error\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797389227.0,
+      "state": "transaction",
+      "request": "transfer",
+      "expected": "200",
+      "actual": "500",
+      "label": "failure",
+      "duration_ms": 6102.6,
+      "detail": "{\"timestamp\":\"2026-12-16T02:47:07.50945653\",\"status\":500,\"error\":\"Internal Server Error\",\"message\":\"Internal server error\",\"path\":\"/api/v1/transactions/transfer\"}"
+    },
+    {
+      "ts": 1797389273.0,
+      "state": "transaction",
+      "request": "topUp",
+      "expected": "200",
+      "actual": "500",
+      "label": "failure",
+      "duration_ms": 5906.45,
+      "detail": "{\"timestamp\":\"2026-12-16T02:47:53.656752101\",\"status\":500,\"error\":\"Internal Server Error\",\"message\":\"Internal server error\",\"path\":\"/api/v1/transactions/topup\"}"
+    }
+  ],
+  "violations": [],
+  "v2_samples": {}
+}

@@ -1,0 +1,185 @@
+{
+  "total_requests": 939,
+  "duration_sec": 179.0,
+  "throughput_rps": 5.246,
+  "success": 939,
+  "failure": 0,
+  "violation": 0,
+  "success_rate": 1.0,
+  "failure_rate": 0.0,
+  "violation_rate": 0.0,
+  "conflict_409": 0,
+  "transient_mismatch": 0,
+  "duplicate_charged": 0,
+  "double_spend": 0,
+  "latency_ms": {
+    "count": 939,
+    "avg": 93.11,
+    "p50": 92.81,
+    "p95": 152.755,
+    "p99": 171.301,
+    "max": 367.2
+  },
+  "latency_by_request": {
+    "createWallet": {
+      "count": 5,
+      "avg": 83.498,
+      "p50": 81.79,
+      "p95": 89.83,
+      "p99": 90.102,
+      "max": 90.17
+    },
+    "linkBank": {
+      "count": 35,
+      "avg": 96.392,
+      "p50": 86.98,
+      "p95": 104.706,
+      "p99": 279.266,
+      "max": 367.2
+    },
+    "login": {
+      "count": 43,
+      "avg": 159.04,
+      "p50": 158.97,
+      "p95": 170.347,
+      "p99": 176.465,
+      "max": 180.64
+    },
+    "probe_register_400": {
+      "count": 1,
+      "avg": 124.35,
+      "p50": 124.35,
+      "p95": 124.35,
+      "p99": 124.35,
+      "max": 124.35
+    },
+    "probe_unlink_404": {
+      "count": 1,
+      "avg": 101.6,
+      "p50": 101.6,
+      "p95": 101.6,
+      "p99": 101.6,
+      "max": 101.6
+    },
+    "probe_wallet_401": {
+      "count": 1,
+      "avg": 56.04,
+      "p50": 56.04,
+      "p95": 56.04,
+      "p99": 56.04,
+      "max": 56.04
+    },
+    "register": {
+      "count": 5,
+      "avg": 199.398,
+      "p50": 197.37,
+      "p95": 220.118,
+      "p99": 223.616,
+      "max": 224.49
+    },
+    "topUp": {
+      "count": 174,
+      "avg": 99.997,
+      "p50": 97.95,
+      "p95": 118.84,
+      "p99": 135.714,
+      "max": 228.66
+    },
+    "transfer": {
+      "count": 265,
+      "avg": 103.022,
+      "p50": 100.41,
+      "p95": 129.954,
+      "p99": 153.702,
+      "max": 171.67
+    },
+    "viewAccounts": {
+      "count": 66,
+      "avg": 66.682,
+      "p50": 65.44,
+      "p95": 74.175,
+      "p99": 85.978,
+      "max": 86.57
+    },
+    "viewBalance": {
+      "count": 160,
+      "avg": 62.474,
+      "p50": 62.015,
+      "p95": 67.435,
+      "p99": 74.131,
+      "max": 78.16
+    },
+    "viewHistory": {
+      "count": 47,
+      "avg": 68.545,
+      "p50": 66.86,
+      "p95": 74.108,
+      "p99": 94.566,
+      "max": 111.02
+    },
+    "withdraw": {
+      "count": 136,
+      "avg": 97.078,
+      "p50": 95.235,
+      "p95": 117.99,
+      "p99": 147.713,
+      "max": 218.77
+    }
+  },
+  "by_request": {
+    "probe_register_400": {
+      "success": 1
+    },
+    "probe_wallet_401": {
+      "success": 1
+    },
+    "probe_unlink_404": {
+      "success": 1
+    },
+    "register": {
+      "success": 5
+    },
+    "login": {
+      "success": 43
+    },
+    "linkBank": {
+      "success": 35
+    },
+    "viewBalance": {
+      "success": 160
+    },
+    "viewAccounts": {
+      "success": 66
+    },
+    "topUp": {
+      "success": 174
+    },
+    "withdraw": {
+      "success": 136
+    },
+    "viewHistory": {
+      "success": 47
+    },
+    "transfer": {
+      "success": 265
+    },
+    "createWallet": {
+      "success": 5
+    }
+  },
+  "failures": [],
+  "violations": [],
+  "v2_samples": {},
+  "baseline_rtt": {
+    "probe_url": "https://radiation-drool-backup.ngrok-free.dev/v3/api-docs",
+    "samples": 30,
+    "succeeded": 30,
+    "errors": 0,
+    "min_ms": 175.067,
+    "avg_ms": 193.927,
+    "p50_ms": 194.278,
+    "p95_ms": 209.068,
+    "p99_ms": 246.866,
+    "max_ms": 262.206
+  }
+}

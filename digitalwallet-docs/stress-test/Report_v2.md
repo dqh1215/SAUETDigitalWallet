@@ -59,7 +59,29 @@
 
 ---
 
-## 6. Lệnh tái lập & tổng hợp số liệu
+## 6. Biểu đồ kết quả Pha 2 (`results_phase2`)
+
+Bảng xuất tự động từ `orchestrator/compare.py`: [comparison.md](figures/results/results_phase2/comparison/comparison.md) | [comparison.json](figures/results/results_phase2/comparison/comparison.json).
+
+### Stress V1 (`505,192` requests, `0` lỗi 409, `0` violation)
+![Stress V1 - Pie](figures/results/results_phase2/stress_v1/plots/pie_overall.png)
+![Stress V1 - Success](figures/results/results_phase2/stress_v1/plots/count_success.png)
+![Stress V1 - Failure](figures/results/results_phase2/stress_v1/plots/count_failure.png)
+![Stress V1 - CPU](figures/results/results_phase2/stress_v1/plots/system_cpu.png)
+![Stress V1 - RAM](figures/results/results_phase2/stress_v1/plots/system_ram.png)
+![Stress V1 - MySQL Threads](figures/results/results_phase2/stress_v1/plots/system_mysql_threads.png)
+
+### Stress V2 (`636,156` requests, `0` lỗi 409, `0` violation)
+![Stress V2 - Pie](figures/results/results_phase2/stress_v2/plots/pie_overall.png)
+![Stress V2 - Success](figures/results/results_phase2/stress_v2/plots/count_success.png)
+![Stress V2 - Failure](figures/results/results_phase2/stress_v2/plots/count_failure.png)
+![Stress V2 - CPU](figures/results/results_phase2/stress_v2/plots/system_cpu.png)
+![Stress V2 - RAM](figures/results/results_phase2/stress_v2/plots/system_ram.png)
+![Stress V2 - MySQL Threads](figures/results/results_phase2/stress_v2/plots/system_mysql_threads.png)
+
+---
+
+## 7. Lệnh tái lập & tổng hợp số liệu
 
 ```bash
 # 1) Trên máy LoadGen (trỏ tới SUT_BASE_URL của DigitalWallet_SUT.ipynb)
