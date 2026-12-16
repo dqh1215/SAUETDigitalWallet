@@ -18,7 +18,7 @@ logs:
 
 # Restart app container (giữ MySQL)
 restart:
-	docker compose restart app
+	docker compose restart app1 app2
 
 # Xóa toàn bộ (bao gồm volume MySQL data)
 clean:
