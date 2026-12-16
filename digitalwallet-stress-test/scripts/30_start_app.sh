@@ -29,9 +29,10 @@ export SPRING_DATASOURCE_PASSWORD="$DB_PASS"
 export SPRING_JPA_HIBERNATE_DDL_AUTO=validate
 export SERVER_PORT="$APP_PORT"
 export DB_POOL_SIZE
-# Script chạy 1 JVM, không có Redis: tắt rate limit để kết quả so sánh được với các lần đo trước.
-# Muốn đo cùng Redis: cài redis-server, rồi đặt APP_RATELIMIT_ENABLED=true trước khi gọi script.
+# Script chạy 1 JVM, không có Redis: tắt rate limit và cache để kết quả so sánh được với các lần đo trước.
+# Muốn đo cùng Redis: cài redis-server, rồi đặt APP_RATELIMIT_ENABLED=true / APP_CACHE_ENABLED=true trước khi gọi script.
 export APP_RATELIMIT_ENABLED="${APP_RATELIMIT_ENABLED:-false}"
+export APP_CACHE_ENABLED="${APP_CACHE_ENABLED:-false}"
 # Backend không còn secret mặc định: sinh secret ngẫu nhiên cho mỗi lần chạy nếu chưa có.
 export APP_JWT_SECRET="${APP_JWT_SECRET:-$(head -c 32 /dev/urandom | od -An -tx1 | tr -d " \n")}"
 
