@@ -89,6 +89,7 @@ Mọi lỗi nghiệp vụ và lỗi request do `GlobalExceptionHandler` xử lý
 | `405` | Sai HTTP method |
 | `409` | Username/email trùng, đã có ví cùng loại tiền, vi phạm ràng buộc dữ liệu, request cùng key đang xử lý, tranh chấp khóa (có `Retry-After`) |
 | `422` | `Idempotency-Key` đã dùng cho một request khác |
+| `429` | Vượt giới hạn tần suất: quá 20 request/giây mỗi user, hoặc quá 60 lần login/register mỗi phút mỗi IP; có `Retry-After` |
 | `503` | Server tạm quá tải (hết kết nối trong pool DB) hoặc DB không truy cập được; có `Retry-After: 1`, request chưa được thực thi |
 | `500` | Lỗi không lường trước; `message` luôn là `Internal server error`, chi tiết chỉ ghi ở log server |
 

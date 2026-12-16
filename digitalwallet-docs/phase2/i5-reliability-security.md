@@ -9,7 +9,7 @@ Pha 1 có nhiều lỗi nhỏ nhưng ảnh hưởng tới người dùng và ng�
 
 Pha 2 gom xử lý lỗi về một chỗ, phân loại đúng mã HTTP và siết lại cấu hình.
 
-Kết quả: cả 5 ca FAIL của bộ test baseline Pha 1 đều đã sửa. Toàn bộ test suite là **267/267 PASS**. Bộ hồi quy end-to-end Newman: **42 request, 60 assertion, 0 lỗi**.
+Kết quả: cả 5 ca FAIL của bộ test baseline Pha 1 đều đã sửa. Toàn bộ test suite là **280/280 PASS**. Bộ hồi quy end-to-end Newman: **42 request, 60 assertion, 0 lỗi**.
 
 **Thuộc tính chất lượng:** tính khả dụng (usability của API: mã lỗi đúng, có hướng dẫn thử lại), tính sẵn sàng (fail-fast, load shedding), bảo mật, khả năng kiểm thử.
 
@@ -72,7 +72,7 @@ Các handler cục bộ trong `WalletController` và `LinkedBankController` đư
 
 | Bộ kiểm thử | Kết quả |
 | --- | --- |
-| JUnit (unit, endpoint, tích hợp MySQL) | **267 / 267 PASS** |
+| JUnit (unit, endpoint, tích hợp MySQL) | **280 / 280 PASS** |
 | Newman end-to-end | **42 request, 60 assertion, 0 lỗi** |
 
 Chi tiết từng bộ test: [endpoint-test-results.md](../testing/endpoint-test-results.md).

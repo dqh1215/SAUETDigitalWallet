@@ -288,3 +288,9 @@ Tại lệnh khởi chạy container (`ENTRYPOINT`), hệ thống được cấu
 | `WalletBalancePort` / `WalletBalanceAdapter` | Port out / Persistence | `UPDATE` số dư có điều kiện. |
 | `IdempotencyPort` / `IdempotencyPersistenceAdapter` | Port out / Persistence | Lưu, tìm, gắn kết quả và dọn key hết hạn. |
 | `TransactionCursor`, `TransactionPage`, `TransactionCursorCodec` | Domain / Port in / Web | Phân trang lịch sử bằng cursor mờ. |
+| `RateLimitPort` / `RedisRateLimitAdapter` | Port out / Redis | Bộ đếm cửa sổ cố định dùng chung cho mọi instance (Lua `INCR` + `PEXPIRE`), fail-open. |
+| `RateLimitFilter` | Web (security chain, sau JWT) | `429` + `Retry-After` theo user và theo IP ở login/register. |
+| `RedisCircuit` | Redis | Bỏ qua Redis trong 5 s sau khi lỗi, để request không phải chờ timeout. |
+| `CachingWalletQueryAdapter`, `CachingLinkedBankQueryAdapter` | Decorator của `LoadWalletPort` / `LoadLinkedBankPort` | Cache-aside cho các lượt đọc "của tôi"; luồng chuyển tiền luôn đọc MySQL. |
+| `WalletChangedEvent`, `LinkedBanksChangedEvent`, `ReadCacheInvalidator` | Persistence → Redis | Vô hiệu hóa cache sau khi commit, dùng generation keys. |
+| nginx (`deploy/nginx/nginx.conf`) | Triển khai | Cân bằng tải `least_conn` cho 2 instance stateless, chuyển request sang instance còn lại khi một instance chết. |
