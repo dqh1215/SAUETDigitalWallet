@@ -1,0 +1,6 @@
+{
+  "mode": "all",
+  "database": "digitalwallet_db",
+  "full_dump_bytes": 107448883,
+  "outputs": ["full_dump.sql"]
+}

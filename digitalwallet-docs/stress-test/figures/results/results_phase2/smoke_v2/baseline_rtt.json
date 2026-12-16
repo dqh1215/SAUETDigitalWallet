@@ -1,0 +1,12 @@
+{
+  "probe_url": "https://radiation-drool-backup.ngrok-free.dev/v3/api-docs",
+  "samples": 30,
+  "succeeded": 30,
+  "errors": 0,
+  "min_ms": 175.067,
+  "avg_ms": 193.927,
+  "p50_ms": 194.278,
+  "p95_ms": 209.068,
+  "p99_ms": 246.866,
+  "max_ms": 262.206
+}
