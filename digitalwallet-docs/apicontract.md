@@ -11,7 +11,7 @@ Thay đổi so với Pha 1, tóm tắt:
 | Idempotency | `POST` topup/withdraw/transfer **bắt buộc** header `Idempotency-Key` (UUID). Gửi lại cùng key + cùng body trả lại đúng kết quả cũ, không trừ tiền lần nữa. |
 | Đồng thời | Số dư được cập nhật nguyên tử; hai lệnh chi đồng thời vượt số dư thì đúng một lệnh thành công. |
 | Lịch sử | `GET /transactions` phân trang bằng cursor; `data` đổi từ mảng sang `{items, nextCursor, hasMore}`. |
-| Lỗi | Thêm `409` (đang xử lý / tranh chấp khóa, kèm `Retry-After`) và `422` (dùng lại key cho request khác). Lỗi 500 không còn lộ chi tiết nội bộ. |
+| Lỗi | Thêm `409` (đang xử lý / tranh chấp khóa, kèm `Retry-After`), `422` (dùng lại key cho request khác) và `503` (hết kết nối DB khi quá tải, kèm `Retry-After`). Lỗi 500 không còn lộ chi tiết nội bộ. |
 
 ## 1. Quy ước chung
 
@@ -45,6 +45,7 @@ Idempotency-Key: 3f1c2b8e-6a4d-4e7f-9b21-0c5d8a7e6f10
 | Gửi lại cùng key nhưng khác nội dung (khác số tiền, ví, đích, mô tả…) | `422` |
 | Lần đầu thất bại do lỗi nghiệp vụ (thiếu tiền, ví không hoạt động…) | Không lưu key; client có thể gửi lại cùng key sau khi sửa nguyên nhân. |
 | Request cùng key đang được xử lý, hoặc tranh chấp khóa DB sau khi backend đã tự thử lại | `409` kèm `Retry-After: 1`; client gửi lại **cùng key, cùng body**. |
+| Server quá tải, không lấy được kết nối DB | `503` kèm `Retry-After: 1`; giao dịch chưa thực thi, key chưa được lưu; client gửi lại **cùng key, cùng body**. |
 
 - Key có phạm vi theo người dùng: hai người dùng khác nhau dùng cùng một key không ảnh hưởng nhau.
 - Backend giữ key **24 giờ**. Client không gửi lại một yêu cầu cũ sau thời hạn này.
@@ -88,6 +89,7 @@ Mọi lỗi nghiệp vụ và lỗi request do `GlobalExceptionHandler` xử lý
 | `405` | Sai HTTP method |
 | `409` | Username/email trùng, đã có ví cùng loại tiền, vi phạm ràng buộc dữ liệu, request cùng key đang xử lý, tranh chấp khóa (có `Retry-After`) |
 | `422` | `Idempotency-Key` đã dùng cho một request khác |
+| `503` | Server tạm quá tải (hết kết nối trong pool DB) hoặc DB không truy cập được; có `Retry-After: 1`, request chưa được thực thi |
 | `500` | Lỗi không lường trước; `message` luôn là `Internal server error`, chi tiết chỉ ghi ở log server |
 
 Body lỗi **không có trường `success` hoặc `errorCode`**; client phân loại bằng HTTP status.

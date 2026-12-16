@@ -2,6 +2,7 @@ package sa.uet.digitalwallet_system.adapter.in.web.handler;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -10,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
@@ -20,6 +22,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import sa.uet.digitalwallet_system.adapter.in.web.dto.response.ErrorResponse;
 import sa.uet.digitalwallet_system.domain.exception.*;
 
+import java.sql.SQLTransientConnectionException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.HashMap;
@@ -55,6 +58,16 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(response.getStatusCode())
                 .header(HttpHeaders.RETRY_AFTER, "1")
                 .body(response.getBody());
+    }
+
+    /**
+     * No DB connection available (Hikari pool exhausted under peak load, or DB down).
+     * Temporary server-side overload, not a bug: answer 503 so clients back off and retry.
+     */
+    @ExceptionHandler({CannotCreateTransactionException.class, DataAccessResourceFailureException.class})
+    public ResponseEntity<ErrorResponse> handleDatabaseUnavailable(Exception ex, HttpServletRequest request) {
+        log.warn("Database unavailable on {} {}: {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
+        return serviceUnavailable(request);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
@@ -157,9 +170,29 @@ public class GlobalExceptionHandler {
                 return buildErrorResponse(status, status.getReasonPhrase(), request.getRequestURI(), null);
             }
         }
+        if (hasCause(ex, SQLTransientConnectionException.class)) {
+            log.warn("Database connection timeout on {} {}", request.getMethod(), request.getRequestURI());
+            return serviceUnavailable(request);
+        }
         // Never leak SQL / stack details to clients.
         log.error("Unhandled error on {} {}", request.getMethod(), request.getRequestURI(), ex);
         return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error", request.getRequestURI(), null);
+    }
+
+    private ResponseEntity<ErrorResponse> serviceUnavailable(HttpServletRequest request) {
+        ResponseEntity<ErrorResponse> response = buildErrorResponse(HttpStatus.SERVICE_UNAVAILABLE,
+                "Service temporarily overloaded. Please try again.", request.getRequestURI(), null);
+        return ResponseEntity.status(response.getStatusCode())
+                .header(HttpHeaders.RETRY_AFTER, "1")
+                .body(response.getBody());
+    }
+
+    private static boolean hasCause(Throwable ex, Class<? extends Throwable> type) {
+        for (Throwable t = ex; t != null; t = t.getCause()) {
+            if (type.isInstance(t)) return true;
+            if (t.getCause() == t) break;
+        }
+        return false;
     }
 
     private ResponseEntity<ErrorResponse> buildErrorResponse(HttpStatus status, String message, String path, Map<String, String> errors) {
