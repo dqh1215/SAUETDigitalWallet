@@ -1,5 +1,7 @@
 package sa.uet.digitalwallet_system.adapter.out.persistence;
 
+import org.springframework.context.ApplicationEventPublisher;
+import sa.uet.digitalwallet_system.adapter.out.persistence.event.LinkedBanksChangedEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import sa.uet.digitalwallet_system.adapter.out.persistence.entity.LinkedBankAccountJpaEntity;
@@ -19,6 +21,7 @@ public class LinkedBankPersistenceAdapter implements LoadLinkedBankPort, SaveLin
 
     private final LinkedBankAccountRepository linkedBankAccountRepository;
     private final LinkedBankAccountMapper linkedBankAccountMapper;
+    private final ApplicationEventPublisher events;
 
     @Override
     public List<LinkedBankAccount> loadActiveByWalletId(Long walletId) {
@@ -44,6 +47,7 @@ public class LinkedBankPersistenceAdapter implements LoadLinkedBankPort, SaveLin
     public LinkedBankAccount save(LinkedBankAccount linkedBankAccount) {
         LinkedBankAccountJpaEntity entity = linkedBankAccountMapper.toEntity(linkedBankAccount);
         LinkedBankAccountJpaEntity saved = linkedBankAccountRepository.save(entity);
+        events.publishEvent(new LinkedBanksChangedEvent(saved.getWalletId()));
         return linkedBankAccountMapper.toDomain(saved);
     }
 }

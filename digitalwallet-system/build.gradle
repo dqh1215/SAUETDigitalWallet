@@ -58,4 +58,5 @@ tasks.named('test') {
 	systemProperty 'app.jwt.secret', 'test-only-jwt-signing-key-not-for-production'
 	// Redis-backed features are covered by their own tests; the rest of the suite runs without Redis.
 	systemProperty 'app.ratelimit.enabled', 'false'
+	systemProperty 'app.cache.enabled', 'false'
 }

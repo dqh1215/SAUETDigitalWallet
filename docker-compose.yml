@@ -15,6 +15,7 @@ x-wallet-app-env: &wallet-app-env
   APP_RATELIMIT_AUTH_PER_MINUTE: ${APP_RATELIMIT_AUTH_PER_MINUTE:-60}
   # Sau nginx mọi request đến từ IP của proxy: tin header X-Real-IP do nginx ghi đè.
   APP_RATELIMIT_TRUST_PROXY_HEADERS: "true"
+  APP_CACHE_ENABLED: ${APP_CACHE_ENABLED:-true}
 
 x-wallet-app: &wallet-app
   build:
