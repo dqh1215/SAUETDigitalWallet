@@ -8,6 +8,13 @@ x-wallet-app-env: &wallet-app-env
   SPRING_JPA_HIBERNATE_DDL_AUTO: validate
   # Mỗi instance một pool; 2 instance × DB_POOL_SIZE phải nhỏ hơn max_connections của MySQL (151).
   DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
+  # Redis dùng chung cho mọi instance: bộ đếm rate limit (và cache đọc).
+  REDIS_HOST: redis
+  APP_RATELIMIT_ENABLED: ${APP_RATELIMIT_ENABLED:-true}
+  APP_RATELIMIT_USER_PER_SECOND: ${APP_RATELIMIT_USER_PER_SECOND:-20}
+  APP_RATELIMIT_AUTH_PER_MINUTE: ${APP_RATELIMIT_AUTH_PER_MINUTE:-60}
+  # Sau nginx mọi request đến từ IP của proxy: tin header X-Real-IP do nginx ghi đè.
+  APP_RATELIMIT_TRUST_PROXY_HEADERS: "true"
 
 x-wallet-app: &wallet-app
   build:
@@ -19,6 +26,8 @@ x-wallet-app: &wallet-app
   depends_on:
     mysql:
       condition: service_healthy
+    redis:
+      condition: service_started   # Redis lỗi thì app vẫn chạy (fail-open), nên không chờ healthy
 
 services:
 
@@ -48,6 +57,19 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+
+  # ── Redis 7 (rate limit counters, read cache) ───────────────
+  redis:
+    image: redis:7-alpine
+    container_name: dw-redis
+    restart: unless-stopped
+    # Chỉ là bộ đếm và cache có TTL: không cần lưu xuống đĩa.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
 
   # ── Spring Boot App × 2 (stateless, behind nginx) ─────────
   app1:

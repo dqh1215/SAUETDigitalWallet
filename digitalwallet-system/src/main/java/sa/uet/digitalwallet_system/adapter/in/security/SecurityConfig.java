@@ -1,5 +1,7 @@
 package sa.uet.digitalwallet_system.adapter.in.security;
 
+import org.springframework.beans.factory.ObjectProvider;
+import sa.uet.digitalwallet_system.adapter.in.web.ratelimit.RateLimitFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -20,9 +22,15 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final ObjectProvider<RateLimitFilter> rateLimitFilter;
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        RateLimitFilter throttle = rateLimitFilter.getIfAvailable();
+        if (throttle != null) {
+            // Runs after JWT so it can throttle per user; rejected calls never reach a controller.
+            http.addFilterAfter(throttle, UsernamePasswordAuthenticationFilter.class);
+        }
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
