@@ -34,7 +34,7 @@ services:
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
     ports:
-      - "3307:3306"                       # host 3307 → tránh xung đột MySQL local
+      - "${MYSQL_HOST_PORT:-3307}:3306"   # host 3307 → tránh xung đột MySQL local
     volumes:
       - mysql-data:/var/lib/mysql
       # Chạy theo thứ tự tên file, CHỈ khi volume mysql-data còn trống (lần đầu / sau `make clean`).
