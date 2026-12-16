@@ -8,7 +8,7 @@ Kết quả kiểm chứng:
 - 200 vòng "nạp/rút rồi đọc số dư ngay", luân phiên qua 2 instance: **0 lần đọc ra số dư cũ**.
 - Một bài test tái hiện đúng race "đọc dữ liệu cũ rồi ghi đè cache sau khi đã xóa" và chứng minh nó không xảy ra.
 - Bài smoke k6 `v2`: tỉ lệ cache hit khoảng **80%**.
-- Độ trễ và số truy vấn MySQL dưới tải: ⏳ *chờ load test*.
+- Độ trễ và số truy vấn MySQL dưới tải: cache hit **78,72%**, giảm `Questions/req` (`13,09 → 12,64`), giữ **0** sai lệch số dư *(ở tải vừa ~107 RPS khi DB chưa nghẽn, chi phí 2 lệnh Redis làm `p95` đọc tăng `7,60 → 11,96 ms`)*.
 
 **Thuộc tính chất lượng:** hiệu năng (độ trễ đọc, giảm tải DB), khả năng mở rộng. Ràng buộc đi kèm: không được hy sinh tính nhất quán.
 

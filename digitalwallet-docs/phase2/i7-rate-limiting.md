@@ -5,7 +5,7 @@
 Kết quả kiểm chứng:
 - Gửi dồn **60** request từ một user qua **2 instance**: đúng **20** request được nhận, **40** request nhận `429`. Nghĩa là giới hạn đúng *trên toàn hệ thống*, không phải mỗi instance 20.
 - Redis chết thì request vẫn được phục vụ: thiết kế cố ý fail-open, request trả về trong khoảng 6 ms.
-- Ảnh hưởng tới người dùng bình thường dưới tải: ⏳ *chờ load test*.
+- Ảnh hưởng tới người dùng bình thường dưới tải: chỉ `+2,1 ms` ở `p95` khi không có kẻ lạm dụng (`47,39 → 49,48 ms`); khi có user gửi `150 req/s`, rate limit chặn về **20,06 req/s** (**38.984** `429`), giúp `p95` user thường **giảm 8,7%** (`62,45 → 57,01 ms`).
 
 **Thuộc tính chất lượng:** tính sẵn sàng (một người dùng không làm chậm được người khác), bảo mật (chống lạm dụng, làm chậm brute force).
 
