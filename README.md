@@ -184,10 +184,8 @@ Các endpoint nhận `?walletId=` tùy chọn. Ba lệnh `POST` **bắt buộc h
 | **Pha 1** (`stress`, `v1`) | 1 máy Kaggle | 315,555 | 99.65% | **1,119** | 0 vi phạm *(báo cáo Pha 1)* |
 | **Pha 2** (`smoke`, `v2`) | 2 máy (Ngrok) | 939 | **100%** | **0** | `0` violation trên k6 |
 | **Pha 2** (`load` 10p, `v1`) | 2 máy (Ngrok) | 29,242 | 98.64% *(397 lỗi kết nối Ngrok)* | **0** | `0` violation trên k6 |
-| **Pha 2** (`stress`, `v1`) | 1 máy Kaggle | **505,192** *(+60.1%)* | **99.998%** *(9 timeout Hikari `500`)* | **0** | **0 ví âm, 0 lệch sổ cái** (`328,876` GD) |
-| **Pha 2** (`stress`, `v2`)* | 1 máy Kaggle | **680,378** | **99.995%** *(5 timeout Hikari `500`)* | **1** | **0 ví âm, 0 lệch sổ cái** (`384,624` GD, `1,322` ví) |
-
-*\*Ghi chú: ở lần chạy `stress v2` trước bản vá `fix/k6-multiwallet-accounting`, log client k6 ghi nhận `11` false-positive do lỗi theo dõi ví phụ phía client (`_defaultWallet()` trong `account.js`, `ref1 == ref2`), trong khi kiểm toán trực tiếp `full_dump.sql` xác nhận `0` sai lệch sổ cái và `0` ví âm.*
+| **Pha 2** (`stress`, `v1`) | 1 máy Kaggle | **505,192** *(+60.1%)* | **99.998%** *(9 timeout Hikari `500`)* | **0** | **0** k6 & DB thực (`328,876` GD, `700` ví) |
+| **Pha 2** (`stress`, `v2`) | 1 máy Kaggle | **636,156** | **99.9994%** *(4 timeout Hikari `500`)* | **0** | **0** k6 & DB thực (`359,511` GD, `1,300` ví) |
 
 ### 4.2. Chi tiết Pha 1 (mốc lịch sử trước cải tiến)
 

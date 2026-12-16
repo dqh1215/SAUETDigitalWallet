@@ -14,7 +14,7 @@
 - **Smoke Test Pha 2 V2 tách 2 máy qua Ngrok (`PROFILE=smoke`, `WORKLOAD=v2`, `--seed 42`):** `939/939` checks pass (**100%**), `0` failures, `0` lỗi `409`, `0` violations, `p95 = 152.76 ms` (baseline RTT `p50 = 194.28 ms`, `p95 = 209.07 ms`).
 - **Kiểm toán trực tiếp MySQL `full_dump.sql` sau 2 bài Stress 30 phút:**
   - `stress_v1`: `700` ví VND, `328,876` giao dịch khớp 1:1 `328,876` `idempotency_keys`, **`0` ví âm, `0` lệch số dư vs sổ cái**.
-  - `stress_v2`: `1,322` ví (`711` VND + `611` USD), `384,624` giao dịch khớp 1:1 `384,624` `idempotency_keys`, **`0` ví âm, `0` lệch số dư vs sổ cái**.
+  - `stress_v2`: `1,300` ví (`700` VND + `600` USD), `359,511` giao dịch khớp 1:1 `359,511` `idempotency_keys`, **`0` ví âm, `0` lệch số dư vs sổ cái**.
 - **Kiểm thử chức năng & đồng thời trên MySQL thật:** xem [endpoint-test-results.md](../testing/endpoint-test-results.md) (UC1 20 request đồng thời cùng key → 1 giao dịch; UC2 `100 / 60+60` → 1 thành công; `10 x 20` → 5 thành công; 40 chuyển chéo A↔B → 0 lỗi; VND→USD bị chặn).
 
 ---
@@ -36,29 +36,26 @@
 
 | Kịch bản / Chỉ số | Smoke (`3 phút`, 2 máy Ngrok) | Load (`10 phút`) | Stress (`30 phút`, 1 máy Kaggle) |
 | --- | ---: | ---: | ---: |
-| Tổng requests | 939 (`5.25 RPS`) | [Chưa chạy] | **680,378** (`377.78 RPS`) |
-| Tỷ lệ thành công | **100.00%** (`0` failure) | [Chưa chạy] | **99.995%** (`24` failure, gồm `5` lỗi `500`) |
-| Latency `p50 / p95 / p99` | 92.81 / 152.76 / 171.30 ms | [Chưa chạy] | 782.49 / 2,016.24 / 2,812.02 ms |
+| Tổng requests | 939 (`5.25 RPS`) | [Chưa chạy] | **636,156** (`353.22 RPS`) |
+| Tỷ lệ thành công | **100.00%** (`0` failure) | [Chưa chạy] | **99.9994%** (`4` failure, 100% `500` Hikari timeout ở đỉnh) |
+| Latency `p50 / p95 / p99` | 92.81 / 152.76 / 171.30 ms | [Chưa chạy] | 913.69 / 2,216.22 / 3,085.60 ms |
 | Baseline RTT `p50 / p95` | 194.28 / 209.07 ms | [Chưa chạy] | `localhost` |
-| CPU avg / max (RAM avg) | - | [Chưa chạy] | 80.85% / 99.9% (`3.90 GiB`) |
-| `conflict_409` (sau retry 3 lần) | **0** | [Chưa chạy] | **1** |
+| CPU avg / max (RAM avg / max) | - | [Chưa chạy] | 84.02% / 100.0% (`3.72 GiB` / `5.01 GiB`) |
+| `conflict_409` (sau retry 3 lần) | **0** | [Chưa chạy] | **0** |
 | `transient_mismatch` (500ms × 2) | **0** | [Chưa chạy] | **0** |
-| **Kiểm toán DB thực (`full_dump.sql`)** | *(không dump)* | [Chưa chạy] | **0 vi phạm** (`1,322` ví: `711` VND + `611` USD; `384,624` GD; `0` ví âm; `0` lệch sổ cái) |
-| `invariant_violation` (log client k6) | **0** | [Chưa chạy] | `11`* (`3` `duplicate_charged`, `8` `double_spend`) |
-
-> **\*Ghi chú trung thực về `11` cảnh báo trên log client k6 ở bài Stress V2:** Toàn bộ `11` cảnh báo này đều là **false-positive phía script client `account.js` trước khi vá `fix/k6-multiwallet-accounting`**, không phải lỗi backend hay sai lệch DB:
-> - Cả `3` cảnh báo `duplicate_charged` đều có `ref1 == ref2` (backend chỉ thực thi 1 giao dịch duy nhất).
-> - Kiểm toán toán học toàn bộ `full_dump.sql` xác nhận **0 ví âm, 0 lệch số dư vs sổ cái trên toàn bộ `384,624` giao dịch**, và `idempotency_keys` khớp 1:1 (`0` bản ghi `transaction_id IS NULL`).
-> - Nguyên nhân nằm ở `_defaultWallet()` trong `k6/lib/account.js`: khi VU gọi `createWallet()` tạo ví `USD` trước khi `getWallet()` đồng bộ ví `VND`, fallback `this.wallets[0]` lấy nhầm ví `USD` để theo dõi số dư `VND`. Lỗi này đã được sửa triệt để ở nhánh `fix/k6-multiwallet-accounting`.
+| `duplicate_charged` (vi phạm UC1) | **0** | [Chưa chạy] | **0** |
+| `double_spend` (vi phạm UC2) | **0** | [Chưa chạy] | **0** |
+| `invariant_violation` (k6) | **0** | [Chưa chạy] | **0** |
+| **Kiểm toán DB thực (`full_dump.sql`)** | *(không dump)* | [Chưa chạy] | **0 vi phạm** (`1,300` ví: `700` VND + `600` USD; `359,511` GD; `0` ví âm; `0` lệch sổ cái) |
 
 ---
 
 ## 5. Phân tích & Đánh giá kỹ thuật
 
-1. **Giải quyết triệt để tranh chấp khóa (`409 Conflict`):** Ở cùng tải Stress 30 phút và cùng phần cứng 1 máy Kaggle, lỗi `409` giảm từ **`1,119` (Pha 1)** xuống **`0` (Pha 2 V1)** và chỉ **`1` trên `680,378` requests (Pha 2 V2)**.
-2. **Thông lượng tăng mạnh ở tải Stress:** Với cùng `WORKLOAD=v1`, tổng request xử lý tăng từ **`315,555` → `505,192` (+60.1%)**, đạt `280.20 RPS` trung bình (`99.998%` thành công).
-3. **Toàn vẹn dữ liệu tài chính tuyệt đối:** Tổng cộng **`713,500` giao dịch** qua 2 bài Stress 30 phút (`328,876` V1 + `384,624` V2) ghi nhận **`0` ví âm** và **`0` sai lệch giữa số dư ví và tổng sổ cái**.
-4. **Nút thắt quan sát được ở đỉnh 1.000 RPS:** Ở cường độ đỉnh của `stress`, `app.log` ghi nhận một số ít lỗi `500` (`9` trong `505,192` ở V1; `5` trong `680,378` ở V2) do `HikariPool-1` (`DB_POOL_SIZE=20`, `connection-timeout=5000ms`) đầy hàng đợi (`waiting=179`). Có thể tối ưu thêm trong triển khai thật bằng cách tăng `DB_POOL_SIZE` (ví dụ `40–50`) và `max_connections` tương ứng.
+1. **Giải quyết triệt để tranh chấp khóa (`409 Conflict`):** Ở cùng tải Stress 30 phút và cùng phần cứng 1 máy Kaggle, lỗi `409` giảm từ **`1,119` (Pha 1)** xuống **`0` trên cả `stress v1` (`505,192` requests) lẫn `stress v2` (`636,156` requests)**.
+2. **Thông lượng tăng mạnh ở tải Stress:** Với cùng `WORKLOAD=v1`, tổng request xử lý tăng từ **`315,555` → `505,192` (+60.1%)**, đạt `280.20 RPS` trung bình (`99.998%` thành công). Với `WORKLOAD=v2` (multi-wallet VND/USD + UC1 + UC2), hệ thống xử lý **`636,156` requests (`353.22 RPS`, `99.9994%` thành công)**.
+3. **Toàn vẹn dữ liệu tài chính tuyệt đối:** Tổng cộng **`688,387` giao dịch** qua 2 bài Stress 30 phút (`328,876` V1 + `359,511` V2) ghi nhận **`0` ví âm**, **`0` sai lệch giữa số dư ví và tổng sổ cái**, **`0` `duplicate_charged`**, và **`0` `double_spend`** ở cả log k6 lẫn kiểm toán MySQL.
+4. **Nút thắt quan sát được ở đỉnh 1.000 RPS:** Ở cường độ đỉnh của `stress`, `app.log` ghi nhận một số ít lỗi `500` (`9` trong `505,192` ở V1; `4` trong `636,156` ở V2) do `HikariPool-1` (`DB_POOL_SIZE=20`, `connection-timeout=5000ms`) đầy hàng đợi. Có thể tối ưu thêm trong triển khai thật bằng cách tăng `DB_POOL_SIZE` (ví dụ `40–50`) và `max_connections` tương ứng.
 
 ---
 
@@ -70,10 +67,10 @@ python3 orchestrator/run.py --no-sampler --profile smoke --workload v2 --seed 42
 python3 orchestrator/reconcile.py --k6-csv ./results/c_smoke_v2/k6_raw.csv --out-dir ./results/c_smoke_v2
 
 # 2) Stress 30 phút đầy tải (trên localhost:8080 tránh giới hạn Ngrok Free)
-python3 orchestrator/run.py --profile stress --workload v1 --seed 42 --base-url http://localhost:8080 --out ./results/local_stress_v1
-python3 orchestrator/reconcile.py --k6-csv ./results/local_stress_v1/k6_raw.csv --out-dir ./results/local_stress_v1
+python3 orchestrator/run.py --profile stress --workload v2 --seed 42 --base-url http://localhost:8080 --out ./results/local_stress_v2
+python3 orchestrator/reconcile.py --k6-csv ./results/local_stress_v2/k6_raw.csv --out-dir ./results/local_stress_v2
 
 # 3) Ghép log LoadGen + SUT và xuất bảng đối chứng
 python3 orchestrator/merge_results.py --loadgen-dir ./results/c_smoke_v2 --sut-dir ./sut_artifacts --out-dir ./results/merged_c_v2
-python3 orchestrator/compare.py --run C_Smoke_V2=./results/merged_c_v2 --run C_Stress_V1=./results/local_stress_v1 --out-dir ./results/comparison
+python3 orchestrator/compare.py --run C_Smoke_V2=./results/merged_c_v2 --run C_Stress_V2=./results/local_stress_v2 --out-dir ./results/comparison
 ```
