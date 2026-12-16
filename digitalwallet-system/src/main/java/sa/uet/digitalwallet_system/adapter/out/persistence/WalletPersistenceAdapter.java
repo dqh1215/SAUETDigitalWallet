@@ -1,5 +1,7 @@
 package sa.uet.digitalwallet_system.adapter.out.persistence;
 
+import org.springframework.context.ApplicationEventPublisher;
+import sa.uet.digitalwallet_system.adapter.out.persistence.event.WalletChangedEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
@@ -24,6 +26,7 @@ public class WalletPersistenceAdapter
 
     private final WalletRepository walletRepository;
     private final WalletMapper walletMapper;
+    private final ApplicationEventPublisher events;
 
     @Override
     public Optional<Wallet> loadByUserId(Long userId) {
@@ -87,7 +90,9 @@ public class WalletPersistenceAdapter
                     ? walletRepository.saveAndFlush(entity)
                     : walletRepository.save(entity);
 
-            return walletMapper.toDomain(saved);
+            Wallet result = walletMapper.toDomain(saved);
+            events.publishEvent(new WalletChangedEvent(result.getId(), result.getUserId()));
+            return result;
         } catch (DataIntegrityViolationException ex) {
             if (violatesUniqueKey(ex, "uq_wallets_user_currency")
                     || violatesUniqueKey(ex, "uq_wallets_one_default")) {

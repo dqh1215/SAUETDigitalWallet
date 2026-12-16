@@ -20,7 +20,7 @@ class WalletPersistenceAdapterTest {
 
     private final WalletRepository repository = mock(WalletRepository.class);
     private final WalletMapper mapper = mock(WalletMapper.class);
-    private final WalletPersistenceAdapter adapter = new WalletPersistenceAdapter(repository, mapper);
+    private final WalletPersistenceAdapter adapter = new WalletPersistenceAdapter(repository, mapper, event -> { });
 
     @Test
     void mapsWalletNumberUniqueViolationToCollisionException() {
