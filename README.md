@@ -293,7 +293,7 @@ Body lỗi có dạng `{timestamp, status, error, message, path, errors}`; clien
 
 ## 5. Kết quả & Đánh giá Pha 2
 
-Các bài stress test Pha 2 chạy trên **Kaggle CPU**, dùng cùng kịch bản tăng tải 30 phút (`--seed 42`) như mốc Pha 1. Sau mỗi bài đều **kiểm toán trực tiếp MySQL**: không ví nào âm, không ví nào lệch sổ cái. Các cải tiến I6–I8 được đo A/B trên cùng một bản build, chỉ đổi cờ cấu hình theo [kế hoạch load test](digitalwallet-docs/phase2/loadtest-plan-i6-i8.md). Báo cáo tải đầy đủ: [Report_v2.md](digitalwallet-docs/stress-test/Report_v2.md).
+Các bài stress test Pha 2 chạy trên **Kaggle CPU**, dùng cùng kịch bản tăng tải 30 phút (`--seed 42`) như mốc Pha 1. Sau mỗi bài đều **kiểm toán trực tiếp MySQL**: không ví nào âm, không ví nào lệch sổ cái. Các cải tiến I6–I8 được đo A/B trên cùng một bản build, chỉ đổi cờ cấu hình (`APP_CACHE_ENABLED`, `APP_RATELIMIT_ENABLED`) hoặc số instance. Báo cáo tải đầy đủ: [Report_v2.md](digitalwallet-docs/stress-test/Report_v2.md).
 
 | Cải tiến | Nội dung đánh giá | Kết quả chính (Trước → Sau) | Báo cáo chi tiết |
 | :-: | :--- | :--- | :--- |

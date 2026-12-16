@@ -47,7 +47,7 @@ flowchart LR
 | Một instance chết | `docker stop dw-app1`, gửi 20 request và chạy lại Newman |
 | Tạo lại container | `docker compose up -d --force-recreate app2`, kiểm tra nginx vẫn chia tải đúng |
 | Bộ k6 của P4 | Bài `smoke` `v2` (`--seed 42`) qua nginx |
-| Thông lượng, failover dưới tải | Xem [loadtest-plan-i6-i8.md](loadtest-plan-i6-i8.md), bài A |
+| Thông lượng, failover dưới tải | Stress `v1` với 1 instance (`docker compose stop app2`) so với 2 instance; tắt `app1` 2 phút giữa bài `load` |
 
 ## 3. Kết quả
 

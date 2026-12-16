@@ -55,7 +55,7 @@ sequenceDiagram
 | Luồng chuyển tiền | `loadById`, `loadByWalletNumber`, `exists…` luôn gọi DB |
 | Redis chết | Mọi lần đọc đi DB; vô hiệu hóa không ném lỗi |
 | Stack thật | 200 vòng nạp/rút ngẫu nhiên, mỗi vòng đọc số dư ngay sau đó qua nginx (luân phiên 2 instance), so với số dư kỳ vọng |
-| Dưới tải | [loadtest-plan-i6-i8.md](loadtest-plan-i6-i8.md), bài B |
+| Dưới tải | Bài `load` `v2` với `APP_CACHE_ENABLED` tắt/bật; đếm `Questions` của MySQL và hit của Redis |
 
 ## 3. Kết quả
 
