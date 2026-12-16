@@ -93,29 +93,48 @@ export class Account {
 
   // ── Multi-wallet helpers ─────────────────────────────────────────────────
 
-  _ensureDefaultWalletEntry(data) {
-    let w = this.wallets.find((x) => x.isDefault || x.id === data.id);
+  _ensureWalletEntry(data) {
+    const isDefault = data.isDefault !== false;
+    let w = this.wallets.find((x) => x.id === data.id);
+    if (!w && isDefault) {
+      w = this.wallets.find((x) => x.isDefault);
+    }
     if (!w) {
-      w = {
-        id: data.id,
-        walletNumber: data.walletNumber,
-        currency: data.currency || 'VND',
-        isDefault: Boolean(data.isDefault ?? true),
-        knownBalance: 0,
-        balanceSynced: false,
-        linkedBanks: this.linkedBanks,
-        mustTopUp: this.mustTopUp,
-      };
-      this.wallets.unshift(w);
+      if (isDefault) {
+        w = {
+          id: data.id,
+          walletNumber: data.walletNumber,
+          currency: data.currency || 'VND',
+          isDefault: true,
+          knownBalance: this.knownBalance,
+          balanceSynced: this.balanceSynced,
+          linkedBanks: this.linkedBanks,
+          mustTopUp: this.mustTopUp,
+        };
+        this.wallets.unshift(w);
+      } else {
+        w = {
+          id: data.id,
+          walletNumber: data.walletNumber,
+          currency: data.currency || 'USD',
+          isDefault: false,
+          knownBalance: data.balance ?? 0,
+          balanceSynced: true,
+          linkedBanks: [],
+          mustTopUp: false,
+        };
+        this.wallets.push(w);
+      }
     } else {
       w.id = data.id;
       w.walletNumber = data.walletNumber;
+      if (data.currency) w.currency = data.currency;
     }
     return w;
   }
 
   _defaultWallet() {
-    return this.wallets.find((w) => w.isDefault) || this.wallets[0] || null;
+    return this.wallets.find((w) => w.isDefault) || null;
   }
 
   _syncLegacyFieldsFromDefault() {
@@ -174,7 +193,7 @@ export class Account {
         this.walletId = d.id;
         this.walletNumber = d.walletNumber;
       }
-      const entry = this._ensureDefaultWalletEntry(d);
+      const entry = this._ensureWalletEntry(d);
       this._applyInvariantCheck(entry, d.balance);
       this._syncLegacyFieldsFromDefault();
     }
@@ -241,7 +260,12 @@ export class Account {
 
   createWallet() {
     if (this.wallets.length >= this.cfg.mdp.wallets.maxWallets) return null;
+    if (!this._defaultWallet()) {
+      const gw = this.getWallet(null);
+      if (!gw || gw.status !== 200 || !this._defaultWallet()) return gw;
+    }
     const currency = (this.cfg.mdp.wallets.secondaryCurrencies || ['USD'])[0] || 'USD';
+    if (this.wallets.some((w) => w.currency === currency)) return null;
     const res = this.api.createWallet(this.token, currency, [201, 409], this._currentState);
     this._updateRtt(res);
     if (res.status === 401) { this.logout(); return res; }
@@ -385,7 +409,8 @@ export class Account {
       if (!gw || gw.status !== 200) return gw;
     }
     const targetWallet = w || this._defaultWallet();
-    const walletParam = (targetWallet && !targetWallet.isDefault) ? targetWallet.id : null;
+    if (!targetWallet || !targetWallet.linkedBanks || targetWallet.linkedBanks.length === 0) return null;
+    const walletParam = !targetWallet.isDefault ? targetWallet.id : null;
     const bank = targetWallet.linkedBanks[0];
     const amt = this.cfg.mdp.money.minAmount;
     const isTopup = targetWallet.knownBalance < amt;
@@ -467,6 +492,7 @@ export class Account {
       if (!gw || gw.status !== 200) return gw;
     }
     const targetWallet = w || this._defaultWallet();
+    if (!targetWallet || !targetWallet.linkedBanks || targetWallet.linkedBanks.length === 0) return null;
     const minNeeded = this.cfg.mdp.money.minAmount * 2;
     if (targetWallet.knownBalance < minNeeded) {
       const topupRes = this.topUp(minNeeded, targetWallet);
